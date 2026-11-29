@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import Image from "next/image";
+import InspirationPhoto from "./InspirationPhoto";
 import { FaWhatsapp } from "react-icons/fa";
 import { quoteCustomCakeAction, updateCustomCakeStatusAction, type ActionState } from "@/lib/actions/admin";
 import { inputClasses } from "@/components/admin/AdminUI";
@@ -52,9 +52,7 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
   return (
     <div className="bg-cream rounded-2xl p-6 grid grid-cols-1 md:grid-cols-[auto_1fr_auto] gap-5">
       {request.inspiration_image_url && (
-        <div className="relative w-full md:w-32 aspect-square rounded-xl overflow-hidden bg-cream-light shrink-0">
-          <Image src={request.inspiration_image_url} alt="Inspiration" fill className="object-cover" />
-        </div>
+        <InspirationPhoto url={request.inspiration_image_url} phone={request.customer_phone} />
       )}
 
       <div className="text-sm space-y-1">
