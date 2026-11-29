@@ -45,7 +45,7 @@ export default function EmployeeManager({ employees }: { employees: Employee[] }
           <input name="phone" placeholder="Phone Number" className={inputClasses} />
         </div>
         <input name="email" type="email" placeholder="Work Email" required className={inputClasses} />
-        <input name="password" type="password" placeholder="Temporary Password" required minLength={6} className={inputClasses} />
+        <input name="password" type="password" placeholder="Temporary Password" required minLength={8} className={inputClasses} />
         <select name="role" defaultValue="employee" className={inputClasses}>
           <option value="employee">Employee</option>
           <option value="delivery">Delivery</option>

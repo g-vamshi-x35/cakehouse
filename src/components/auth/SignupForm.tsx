@@ -34,7 +34,7 @@ export default function SignupForm({ next }: { next?: string }) {
         name="password"
         type="password"
         required
-        minLength={6}
+        minLength={8}
         placeholder="Password (min. 6 characters)"
         className={inputClasses}
       />

@@ -5,6 +5,7 @@ import { FiGrid, FiShoppingBag, FiPackage, FiBell, FiEdit3, FiLogOut, FiBox } fr
 import { requireRole } from "@/lib/auth/guards";
 import { signOutAction } from "@/lib/auth/actions";
 import MobileDashboardNav from "@/components/admin/MobileDashboardNav";
+import OrderAlerts from "@/components/admin/OrderAlerts";
 
 const NAV = [
   { href: "/dashboard/employee", label: "Today", icon: FiGrid },
@@ -60,6 +61,7 @@ export default async function EmployeeDashboardLayout({ children }: { children: 
 
       <main className="flex-1 min-w-0 p-5 md:p-8">
         <MobileDashboardNav items={NAV} title="Employee Dashboard" />
+        <OrderAlerts role="employee" />
         {children}
       </main>
     </div>

@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
+import { clientIpFrom, hit, RATE_LIMITS, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { isRazorpayConfigured, verifyRazorpaySignature } from "@/lib/payments/razorpay";
 import { sendEmail, paymentConfirmationEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
+  const { limit, windowMs } = RATE_LIMITS.payment;
+  if (!hit(`payment:${clientIpFrom(request.headers)}`, limit, windowMs)) {
+    return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 });
+  }
   if (!isRazorpayConfigured() || !isAdminClientConfigured()) {
     return NextResponse.json({ error: "Online payments aren't configured yet." }, { status: 500 });
   }

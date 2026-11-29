@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { FiPrinter } from "react-icons/fi";
 import { AdminPageHeader } from "@/components/admin/AdminUI";
 import OrderStatusBadge from "@/components/account/OrderStatusBadge";
@@ -28,13 +27,14 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
         title={`Order #${order.order_number}`}
         description={new Date(order.created_at).toLocaleString("en-IN")}
         action={
-          <Link
+          <a
             href={`/api/invoices/${order.id}`}
             target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-full border-2 border-brown text-brown text-sm font-semibold px-5 py-2.5 hover:bg-brown hover:text-cream-light transition-colors"
           >
             <FiPrinter /> Invoice
-          </Link>
+          </a>
         }
       />
 

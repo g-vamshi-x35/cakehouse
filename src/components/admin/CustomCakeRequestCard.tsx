@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import Image from "next/image";
+import InspirationPhoto from "./InspirationPhoto";
 import { FaWhatsapp } from "react-icons/fa";
 import { quoteCustomCakeAction, updateCustomCakeStatusAction, type ActionState } from "@/lib/actions/admin";
 import { inputClasses } from "@/components/admin/AdminUI";
@@ -21,6 +21,7 @@ type Request = {
   inspiration_image_url: string | null;
   instructions: string | null;
   event_date: string | null;
+  event_time?: string | null;
   status: string;
   quoted_price: number | null;
   owner_notes?: string | null;
@@ -51,9 +52,7 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
   return (
     <div className="bg-cream rounded-2xl p-6 grid grid-cols-1 md:grid-cols-[auto_1fr_auto] gap-5">
       {request.inspiration_image_url && (
-        <div className="relative w-full md:w-32 aspect-square rounded-xl overflow-hidden bg-cream-light shrink-0">
-          <Image src={request.inspiration_image_url} alt="Inspiration" fill className="object-cover" />
-        </div>
+        <InspirationPhoto url={request.inspiration_image_url} phone={request.customer_phone} />
       )}
 
       <div className="text-sm space-y-1">
@@ -66,7 +65,12 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
             .join(" · ")}
         </p>
         {request.instructions && <p className="text-ink/50 italic">&ldquo;{request.instructions}&rdquo;</p>}
-        {request.event_date && <p className="text-xs text-ink/40">Needed: {request.event_date}</p>}
+        {request.event_date && (
+          <p className="text-xs text-ink/40">
+            Needed: {request.event_date}
+            {request.event_time ? ` at ${formatTime12(request.event_time)}` : ""}
+          </p>
+        )}
         <span
           className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full mt-1 ${
             request.status === "pending"
@@ -129,4 +133,9 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
       </div>
     </div>
   );
+}
+
+function formatTime12(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
