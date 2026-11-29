@@ -80,14 +80,15 @@ export default async function EmployeeTodayPage() {
             </div>
             <div className="flex items-center gap-3">
               <OrderStatusBadge status={order.order_status} />
-              <Link
+              <a
                 href={`/api/invoices/${order.id}`}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="text-brown/50 hover:text-rose transition-colors"
                 aria-label="Print invoice"
               >
                 <FiPrinter />
-              </Link>
+              </a>
               <Link href={`/dashboard/employee/orders/${order.id}`} className="text-rose font-semibold text-sm hover:text-brown">
                 Manage →
               </Link>

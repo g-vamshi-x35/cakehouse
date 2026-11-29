@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { cleanText } from "@/lib/security/validate";
 
 export type ReviewActionState = { error?: string; success?: boolean } | null;
 
@@ -14,13 +16,14 @@ export async function submitReviewAction(
     return { error: "Reviews aren't connected yet — please check back soon." };
   }
 
-  const productId = String(formData.get("productId") || "");
-  const productSlug = String(formData.get("productSlug") || "");
-  const rating = Number(formData.get("rating") || 0);
-  const comment = String(formData.get("comment") || "").trim();
-  const guestName = String(formData.get("guestName") || "").trim();
+  const productId = cleanText(formData.get("productId"), 64);
+  const productSlug = cleanText(formData.get("productSlug"), 120).replace(/[^a-z0-9-]/gi, "");
+  const rating = Math.floor(Number(formData.get("rating") || 0));
+  const comment = cleanText(formData.get("comment"), 1000);
+  const guestName = cleanText(formData.get("guestName"), 80);
 
-  if (!productId || rating < 1 || rating > 5) {
+  if (!(await allow("review"))) return { error: RATE_LIMIT_MESSAGE };
+  if (!productId || !(rating >= 1 && rating <= 5)) {
     return { error: "Please choose a rating between 1 and 5 stars." };
   }
 
@@ -53,7 +56,10 @@ export async function submitReviewAction(
     is_verified: isVerified,
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("review insert failed:", error.message);
+    return { error: "Could not save your review. Please try again." };
+  }
 
   if (productSlug) revalidatePath(`/menu/${productSlug}`);
   return { success: true };

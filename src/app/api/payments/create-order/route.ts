@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
+import { clientIpFrom, hit, RATE_LIMITS, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { isRazorpayConfigured, getRazorpayClient } from "@/lib/payments/razorpay";
 
 export async function POST(request: Request) {
+  const { limit, windowMs } = RATE_LIMITS.payment;
+  if (!hit(`payment:${clientIpFrom(request.headers)}`, limit, windowMs)) {
+    return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 });
+  }
   if (!isRazorpayConfigured() || !isAdminClientConfigured()) {
     return NextResponse.json({ error: "Online payments aren't configured yet." }, { status: 500 });
   }
 
   const { orderId } = await request.json().catch(() => ({}));
-  if (!orderId || typeof orderId !== "string") {
+  if (!orderId || typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) {
     return NextResponse.json({ error: "Invalid order." }, { status: 400 });
   }
 

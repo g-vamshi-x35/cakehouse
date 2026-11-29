@@ -50,13 +50,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
           <div className="flex items-center gap-3">
             <OrderStatusBadge status={order.order_status} />
-            <Link
+            <a
               href={`/api/invoices/${order.id}`}
               target="_blank"
+              rel="noopener"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-brown/60 hover:text-rose transition-colors"
             >
               <FiPrinter size={13} /> Invoice
-            </Link>
+            </a>
           </div>
         </div>
 

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { cleanText, isValidEmail, isValidPhone, isYmd, safeNextPath } from "@/lib/security/validate";
 
 // Shown instead of crashing when .env.local doesn't have the Supabase keys.
 const NOT_CONFIGURED =
@@ -13,24 +15,29 @@ export type AuthActionState = { error?: string } | null;
 export type ForgotPasswordState = { error?: string; success?: boolean } | null;
 
 function readNext(formData: FormData): string {
-  const next = formData.get("next");
-  return typeof next === "string" && next.startsWith("/") ? next : "/account";
+  return safeNextPath(formData.get("next"), "/account");
 }
+
+const MIN_PASSWORD = 8;
 
 export async function signUpAction(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const email = String(formData.get("email") || "").trim();
+  if (!(await allow("signup"))) return { error: RATE_LIMIT_MESSAGE };
+  const email = cleanText(formData.get("email"), 254).toLowerCase();
   const password = String(formData.get("password") || "");
-  const fullName = String(formData.get("fullName") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
-  const birthday = String(formData.get("birthday") || "").trim();
+  const fullName = cleanText(formData.get("fullName"), 80);
+  const phone = cleanText(formData.get("phone"), 20);
+  const birthday = cleanText(formData.get("birthday"), 10);
 
-  if (!email || !password || password.length < 6) {
-    return { error: "Please enter a valid email and a password of at least 6 characters." };
+  if (!isValidEmail(email)) return { error: "Please enter a valid email address." };
+  if (password.length < MIN_PASSWORD || password.length > 72) {
+    return { error: `Please choose a password of at least ${MIN_PASSWORD} characters.` };
   }
+  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit phone number." };
+  if (birthday && !isYmd(birthday)) return { error: "Please enter a valid birthday." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -53,8 +60,9 @@ export async function signInAction(
   formData: FormData
 ): Promise<AuthActionState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const email = String(formData.get("email") || "").trim();
-  const password = String(formData.get("password") || "");
+  const email = cleanText(formData.get("email"), 254).toLowerCase();
+  const password = String(formData.get("password") || "").slice(0, 128);
+  if (!(await allow("login", email))) return { error: RATE_LIMIT_MESSAGE };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -68,8 +76,9 @@ export async function staffSignInAction(
   formData: FormData
 ): Promise<AuthActionState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const email = String(formData.get("email") || "").trim();
-  const password = String(formData.get("password") || "");
+  const email = cleanText(formData.get("email"), 254).toLowerCase();
+  const password = String(formData.get("password") || "").slice(0, 128);
+  if (!(await allow("login", email))) return { error: RATE_LIMIT_MESSAGE };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -94,10 +103,16 @@ export async function requestPasswordResetAction(
   formData: FormData
 ): Promise<ForgotPasswordState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
-  const email = String(formData.get("email") || "").trim();
-  if (!email) return { error: "Please enter your email address." };
+  const email = cleanText(formData.get("email"), 254).toLowerCase();
+  if (!isValidEmail(email)) return { error: "Please enter your email address." };
+  if (!(await allow("passwordReset"))) return { error: RATE_LIMIT_MESSAGE };
 
-  const origin = (await headers()).get("origin") ?? "";
+  // Only send reset links back to our own site, never to an Origin header
+  // an attacker made up.
+  const rawOrigin = (await headers()).get("origin") ?? "";
+  const origin = /^https?:\/\/((www\.)?cakehousekmp\.in|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/.test(rawOrigin)
+    ? rawOrigin
+    : "https://cakehousekmp.in";
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/reset-password`,
