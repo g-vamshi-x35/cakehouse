@@ -26,6 +26,7 @@ export async function submitCustomCakeRequestAction(
   const inspirationImageUrl = String(formData.get("inspirationImageUrl") || "").trim();
   const instructions = String(formData.get("instructions") || "").trim();
   const eventDate = String(formData.get("eventDate") || "").trim();
+  const eventTime = String(formData.get("eventTime") || "").trim();
 
   if (!customerName || !customerPhone) {
     return { error: "Please share your name and phone number." };
@@ -49,6 +50,7 @@ export async function submitCustomCakeRequestAction(
     inspiration_image_url: inspirationImageUrl || null,
     instructions: instructions || null,
     event_date: eventDate || null,
+    event_time: /^\d{2}:\d{2}/.test(eventTime) ? eventTime : null,
   });
 
   if (error) return { error: error.message };
