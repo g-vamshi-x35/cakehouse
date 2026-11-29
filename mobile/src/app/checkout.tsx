@@ -126,7 +126,7 @@ export default function CheckoutScreen() {
     if (rpcError || !row) {
       setBusy(false);
       const msg = rpcError?.message ?? '';
-      setError(/^(Please|Quantity|This item|Your cart)/.test(msg) ? msg : 'Could not place your order. Please check your connection and try again.');
+      setError(/^(Please|Quantity|This item|Your cart|Too many)/.test(msg) ? msg : 'Could not place your order. Please check your connection and try again.');
       return;
     }
     if (session && addressId === 'new' && saveNew) {

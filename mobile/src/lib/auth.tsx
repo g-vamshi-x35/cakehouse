@@ -156,6 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async signOut() {
         await supabase.auth.signOut();
+        // Logged out: the next launch starts from Welcome / Log in again.
+        setOnboarded(false);
+        writeJSON(ONBOARDED_KEY, false);
       },
     }),
     [session, profile, loading, onboarded, markOnboarded, loadProfile]

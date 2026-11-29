@@ -18,6 +18,11 @@ import { normalizePhone, validateName, validatePhone, ymd } from '@/lib/validati
 
 // Same options as the website's custom cake form (src/components/sections/CustomCakeForm.tsx).
 const SIZES = ['0.5 kg', '1 kg', '1.5 kg', '2 kg', '3 kg+'];
+// Same "At what time?" choice as the website form (saved to event_time).
+const TIMES = ['10:00', '12:00', '14:00', '16:00', '18:00', '20:00'].map((v) => {
+  const h = Number(v.slice(0, 2));
+  return { value: v, label: `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}` };
+});
 const FLAVOURS = ['Vanilla', 'Chocolate', 'Butterscotch', 'Black Forest', 'Red Velvet', 'Pineapple'];
 
 export default function CustomCakeScreen() {
@@ -35,6 +40,7 @@ export default function CustomCakeScreen() {
   const [message, setMessage] = useState('');
   const [instructions, setInstructions] = useState('');
   const [date, setDate] = useState<Date | null>(null);
+  const [time, setTime] = useState<string | null>(null);
   const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -94,9 +100,13 @@ export default function CustomCakeScreen() {
       inspiration_image_url: photoUrl,
       instructions: notes || null,
       event_date: ymd(date),
+      event_time: time,
     });
     setBusy(false);
-    if (dbError) return setError('Could not send your request. Please check your connection and try again.');
+    if (dbError)
+      return setError(
+        /^(Too many|Please)/.test(dbError.message) ? dbError.message : 'Could not send your request. Please check your connection and try again.'
+      );
     setDone(true);
   }
 
@@ -108,6 +118,7 @@ export default function CustomCakeScreen() {
     setPhoto(null);
     setPhotoUrl(null);
     setDate(null);
+    setTime(null);
   }
 
   if (done) {
@@ -157,14 +168,14 @@ export default function CustomCakeScreen() {
           </Animated.View>
 
           <SectionTitle>Your details</SectionTitle>
-          <Field label="Your name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" />
+          <Field label="Your name" icon="person-outline" value={name} onChangeText={setName} autoComplete="name" maxLength={80} />
           <Field label="Phone number" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={14} />
 
           <SectionTitle>Your cake</SectionTitle>
           <OptionGroup label="Size" options={SIZES} value={size} onChange={setSize} />
           <OptionGroup label="Flavour" options={FLAVOURS} value={flavour} onChange={setFlavour} />
 
-          <Field label="Theme / design" icon="color-palette-outline" value={theme} onChangeText={setTheme} placeholder='e.g. "Superheroes", "Unicorn Garden"' />
+          <Field label="Theme / design" icon="color-palette-outline" value={theme} onChangeText={setTheme} placeholder='e.g. "Superheroes", "Unicorn Garden"' maxLength={120} />
           <Field
             label="Message on cake (optional)"
             icon="create-outline"
@@ -216,10 +227,19 @@ export default function CustomCakeScreen() {
             onChangeText={setInstructions}
             multiline
             placeholder="Colours, characters, toppers, dietary notes…"
-          />
+          maxLength={900}
+            />
 
           <SectionTitle>When do you need it?</SectionTitle>
           <DateField label="Event date" value={date} onChange={setDate} minimumDate={minDate} maximumDate={maxDate} placeholder="Choose a date" />
+          <View style={{ gap: 8 }}>
+            <Text style={styles.label}>At what time? (optional)</Text>
+            <View style={styles.wrapRow}>
+              {TIMES.map((t) => (
+                <Chip key={t.value} label={t.label} selected={time === t.value} onPress={() => setTime(time === t.value ? null : t.value)} />
+              ))}
+            </View>
+          </View>
 
 
           {error ? <Notice tone="error" text={error} /> : null}

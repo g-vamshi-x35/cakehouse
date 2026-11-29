@@ -46,7 +46,7 @@ export default function AccountScreen() {
   const contact = profile?.phone ? `+91 ${profile.phone}` : email && !isPhoneLoginEmail(email) ? email : '';
 
   function confirmLogout() {
-    const go = () => signOut().then(() => router.replace('/'));
+    const go = () => signOut().then(() => router.replace('/welcome'));
     if (Platform.OS === 'web') {
       go();
       return;
@@ -92,6 +92,14 @@ export default function AccountScreen() {
                 sub="Orders, payments and status updates"
                 onPress={() => router.push('/staff')}
               />
+              {profile?.role === 'owner' ? (
+                <ListRow
+                  icon="megaphone-outline"
+                  title="Ring my phone when the app is closed"
+                  sub="Set up free phone alerts (ntfy) on the website"
+                  onPress={() => Linking.openURL(`${WEBSITE_URL}/dashboard/owner/alerts`)}
+                />
+              ) : null}
             </Card>
           </Animated.View>
         ) : null}

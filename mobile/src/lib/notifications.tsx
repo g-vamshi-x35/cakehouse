@@ -63,7 +63,9 @@ type NotifState = { unread: number; refresh: () => PromiseLike<void> };
 const NotifContext = createContext<NotifState>({ unread: 0, refresh: async () => {} });
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  // The bell (staff-alerts.tsx) already announces new orders to the shop.
+  const shopStaff = profile?.role === 'owner' || profile?.role === 'employee';
   const userId = session?.user.id ?? null;
   const [unread, setUnread] = useState(0);
   const permitted = useRef(false);
@@ -84,7 +86,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         // First run on this device: remember the newest without alerting old ones.
         const lastSeen = readJSON<string | null>(seenKey, null);
         if (lastSeen && permitted.current) {
-          const fresh = rows.filter((r) => r.created_at > lastSeen).reverse();
+          const fresh = rows.filter((r) => r.created_at > lastSeen && !(shopStaff && r.title.startsWith('New order #'))).reverse();
           for (const r of fresh.slice(-3)) {
             await Notifications.scheduleNotificationAsync({
               content: { title: r.title, body: r.body ?? undefined, data: { url: '/notifications' } },
@@ -94,7 +96,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         }
         writeJSON(seenKey, rows[0].created_at);
       });
-  }, [userId]);
+  }, [userId, shopStaff]);
 
   useEffect(() => {
     if (!userId) return;

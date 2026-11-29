@@ -34,6 +34,10 @@ export default function PasswordScreen() {
     setSubmitted(true);
     setError('');
     if (!strong || confirm !== pw) return;
+    if (pw.length > 72) {
+      setError('Please use a password of at most 72 characters.');
+      return;
+    }
     setBusy(true);
     const res = await signUp({ ...registrationDraft, password: pw });
     setBusy(false);
