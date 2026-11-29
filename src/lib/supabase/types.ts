@@ -423,6 +423,10 @@ export interface Database {
         { key: string; value: Record<string, unknown> | null },
         { key: string; value?: Record<string, unknown> | null }
       >;
+      shop_alert_settings: TableDef<
+        { id: number; ntfy_topic: string; enabled: boolean; site_url: string; updated_at: string },
+        { id?: number; ntfy_topic: string; enabled?: boolean; site_url?: string; updated_at?: string }
+      >;
       premium_cakes: TableDef<
         {
           id: string;
@@ -475,6 +479,10 @@ export interface Database {
           p_lng: number | null;
         };
         Returns: { order_id: string; order_number: string; total: number; advance_amount: number }[];
+      };
+      owner_send_test_alert: {
+        Args: Record<string, never>;
+        Returns: void;
       };
       get_order_confirmation: {
         Args: { p_order_id: string };
