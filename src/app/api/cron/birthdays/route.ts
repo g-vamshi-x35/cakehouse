@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -20,7 +21,9 @@ export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
   const expected = process.env.CRON_SECRET;
 
-  if (!expected || authHeader !== `Bearer ${expected}`) {
+  const given = Buffer.from(authHeader ?? "");
+  const wanted = Buffer.from(`Bearer ${expected ?? ""}`);
+  if (!expected || expected.length < 16 || given.length !== wanted.length || !timingSafeEqual(given, wanted)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

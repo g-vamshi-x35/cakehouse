@@ -6,6 +6,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { geocodeAddress, reverseGeocode, distanceFromShopKm } from "@/lib/delivery/geocode";
 import { calculateDeliveryCharge, FLAT_RATE_ACTIVE, FLAT_RATE } from "@/lib/delivery/pricing";
 import { matchVillageCharge } from "@/lib/delivery/villages";
+import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { cleanText, isHm, isValidPhone, isYmd } from "@/lib/security/validate";
 
 export type QuickOrderInput = {
   productId: string;
@@ -55,7 +57,9 @@ function flatRateFallback(): DeliveryChargeResult {
 // a flat default charge and asks the customer to confirm the exact fee on
 // WhatsApp, since this uses the free (best-effort) OpenStreetMap geocoder.
 export async function calculateDeliveryChargeAction(address: string): Promise<DeliveryChargeResult> {
-  if (!address.trim()) return { ok: false };
+  address = cleanText(address, 300);
+  if (!address) return { ok: false };
+  if (!(await allow("geocode"))) return flatRateFallback();
 
   // A known local village always wins — it's a fixed price the owner set
   // directly, and skips the free geocoder (and its history of mismatches)
@@ -90,6 +94,7 @@ export async function calculateDeliveryChargeFromCoordsAction(
   lng: number
 ): Promise<DeliveryChargeFromCoordsResult> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { ok: false };
+  if (!(await allow("geocode"))) return { ok: false };
 
   const distanceKm = distanceFromShopKm(lat, lng);
   if (distanceKm > MAX_PLAUSIBLE_DELIVERY_KM) return { ok: false };
@@ -126,10 +131,33 @@ async function resolveDeliveryCharge(input: QuickOrderInput): Promise<number> {
   return Math.max(0, Math.round(input.deliveryCharge ?? 0));
 }
 
-export async function placeQuickOrderAction(input: QuickOrderInput): Promise<PlaceOrderResult> {
-  if (!input.customerName.trim() || !input.phone.trim() || !input.address.trim()) {
+export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<PlaceOrderResult> {
+  // Never trust the browser: clean and size-limit every text field.
+  const input: QuickOrderInput = {
+    ...rawInput,
+    productId: cleanText(rawInput.productId, 64),
+    weightLabel: cleanText(rawInput.weightLabel, 40),
+    flavour: cleanText(rawInput.flavour, 60),
+    customMessage: cleanText(rawInput.customMessage, 120),
+    customerName: cleanText(rawInput.customerName, 80),
+    phone: cleanText(rawInput.phone, 20),
+    address: cleanText(rawInput.address, 300),
+    deliveryInstructions: cleanText(rawInput.deliveryInstructions, 500),
+    eventDate: cleanText(rawInput.eventDate, 10),
+    eventTime: cleanText(rawInput.eventTime, 8),
+    couponCode: cleanText(rawInput.couponCode, 30),
+  };
+  if (!input.customerName || !input.phone || !input.address) {
     return { ok: false, error: "Please fill in your name, phone number and delivery address." };
   }
+  if (!isValidPhone(input.phone)) return { ok: false, error: "Please enter a valid 10-digit phone number." };
+  if (input.eventDate && !isYmd(input.eventDate)) return { ok: false, error: "Please choose a valid delivery date." };
+  if (input.eventTime && !isHm(input.eventTime)) return { ok: false, error: "Please choose a valid delivery time." };
+  if (!/^[0-9a-f-]{36}$/i.test(input.productId)) return { ok: false, error: "This item is no longer available." };
+  for (const n of [input.deliveryLat, input.deliveryLng, input.deliveryDistanceKm, input.deliveryCharge]) {
+    if (n != null && !Number.isFinite(n)) return { ok: false, error: "Please check your delivery location." };
+  }
+  if (!(await allow("order"))) return { ok: false, error: RATE_LIMIT_MESSAGE };
 
   if (!isSupabaseConfigured()) {
     return {
@@ -179,7 +207,7 @@ export async function placeQuickOrderAction(input: QuickOrderInput): Promise<Pla
     console.error("place_quick_order failed:", error);
     // Our own validation messages (raised by the function) are safe to show.
     const message = error?.message ?? "";
-    const friendly = /^(Please|Quantity|This item)/.test(message) ? message : "Could not create your order. Please try again.";
+    const friendly = /^(Please|Quantity|This item|Too many)/.test(message) ? message : "Could not create your order. Please try again.";
     return { ok: false, error: friendly };
   }
 
@@ -198,7 +226,10 @@ export type CouponCheckResult =
 
 export async function validateCouponAction(code: string, subtotal: number): Promise<CouponCheckResult> {
   if (!isSupabaseConfigured()) return { ok: false, error: "Coupons aren't available right now." };
-  if (!code.trim()) return { ok: false, error: "Enter a coupon code." };
+  code = cleanText(code, 30);
+  if (!code) return { ok: false, error: "Enter a coupon code." };
+  if (!Number.isFinite(subtotal) || subtotal < 0) return { ok: false, error: "Invalid order amount." };
+  if (!(await allow("coupon"))) return { ok: false, error: RATE_LIMIT_MESSAGE };
 
   const supabase = await createClient();
   const { data: coupon } = await supabase

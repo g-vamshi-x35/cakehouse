@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { clientIpFrom, hit, RATE_LIMITS, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { cleanText, isValidEmail, isValidPhone } from "@/lib/security/validate";
 
 type ContactPayload = {
   name: string;
@@ -12,6 +14,14 @@ type ContactPayload = {
 };
 
 export async function POST(request: Request) {
+  const { limit, windowMs } = RATE_LIMITS.contact;
+  if (!hit(`contact:${clientIpFrom(request.headers)}`, limit, windowMs)) {
+    return NextResponse.json({ error: RATE_LIMIT_MESSAGE }, { status: 429 });
+  }
+  if (Number(request.headers.get("content-length") || 0) > 20_000) {
+    return NextResponse.json({ error: "Message is too long." }, { status: 413 });
+  }
+
   let body: Partial<ContactPayload>;
   try {
     body = await request.json();
@@ -19,13 +29,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { name, email, phone, subject, message } = body;
+  const name = cleanText(body?.name, 80);
+  const email = cleanText(body?.email, 254).toLowerCase();
+  const phone = cleanText(body?.phone, 20);
+  // Subjects go into an email header: no line breaks allowed.
+  const subject = cleanText(body?.subject, 150).replace(/[\r\n]+/g, " ");
+  const message = cleanText(body?.message, 5000);
 
   if (!email || !subject || !message) {
     return NextResponse.json(
       { error: "Email, subject and message are required." },
       { status: 400 }
     );
+  }
+  if (!isValidEmail(email)) {
+    return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
+  }
+  if (phone && !isValidPhone(phone)) {
+    return NextResponse.json({ error: "Please enter a valid 10-digit phone number." }, { status: 400 });
   }
 
   let savedToDb = false;

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { cleanText, isValidEmail } from "@/lib/security/validate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { OrderStatus, PaymentStatus } from "@/lib/supabase/types";
 import { ORDER_STATUS_LABELS } from "@/components/account/OrderStatusBadge";
@@ -293,14 +294,16 @@ export async function inviteEmployeeAction(
 ): Promise<ActionState> {
   await requireOwnerClient();
 
-  const email = String(formData.get("email") || "").trim();
-  const fullName = String(formData.get("fullName") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
+  const email = cleanText(formData.get("email"), 254).toLowerCase();
+  const fullName = cleanText(formData.get("fullName"), 80);
+  const phone = cleanText(formData.get("phone"), 20);
   const password = String(formData.get("password") || "");
-  const role = String(formData.get("role") || "employee") as "employee" | "delivery" | "owner";
+  const roleInput = String(formData.get("role") || "employee");
+  if (!["employee", "delivery", "owner"].includes(roleInput)) return { error: "Choose a valid role." };
+  const role = roleInput as "employee" | "delivery" | "owner";
 
-  if (!email || password.length < 6) {
-    return { error: "Provide an email and a password of at least 6 characters." };
+  if (!isValidEmail(email) || password.length < 8 || password.length > 72) {
+    return { error: "Provide a valid email and a password of at least 8 characters." };
   }
 
   const admin = createAdminClient();
