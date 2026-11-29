@@ -23,6 +23,7 @@ import {
 import { requireRole } from "@/lib/auth/guards";
 import { signOutAction } from "@/lib/auth/actions";
 import MobileDashboardNav from "@/components/admin/MobileDashboardNav";
+import OrderAlerts from "@/components/admin/OrderAlerts";
 
 const NAV = [
   { href: "/dashboard/owner", label: "Overview", icon: FiGrid },
@@ -88,6 +89,7 @@ export default async function OwnerDashboardLayout({ children }: { children: Rea
 
       <main className="flex-1 min-w-0 p-5 md:p-8">
         <MobileDashboardNav items={NAV} title="Owner Dashboard" />
+        <OrderAlerts role="owner" />
         {children}
       </main>
     </div>

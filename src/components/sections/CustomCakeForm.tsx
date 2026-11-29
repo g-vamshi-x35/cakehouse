@@ -112,9 +112,15 @@ export default function CustomCakeForm() {
         <textarea name="instructions" rows={3} className={`${inputClasses} resize-none`} />
       </div>
 
-      <div>
-        <label className="text-xs text-ink/50 mb-1 block px-1">When do you need it?</label>
-        <input name="eventDate" type="date" className={inputClasses} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="cc-event-date" className="text-xs text-ink/50 mb-1 block px-1">When do you need it?</label>
+          <input id="cc-event-date" name="eventDate" type="date" className={inputClasses} />
+        </div>
+        <div>
+          <label htmlFor="cc-event-time" className="text-xs text-ink/50 mb-1 block px-1">At what time?</label>
+          <input id="cc-event-time" name="eventTime" type="time" className={inputClasses} />
+        </div>
       </div>
 
       {state?.error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2">{state.error}</p>}

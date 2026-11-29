@@ -331,6 +331,7 @@ export interface Database {
           inspiration_image_url: string | null;
           instructions: string | null;
           event_date: string | null;
+          event_time: string | null;
           status: RequestStatus;
           quoted_price: number | null;
           owner_notes: string | null;
@@ -351,6 +352,7 @@ export interface Database {
           inspiration_image_url?: string | null;
           instructions?: string | null;
           event_date?: string | null;
+          event_time?: string | null;
           status?: RequestStatus;
           quoted_price?: number | null;
           owner_notes?: string | null;

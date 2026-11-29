@@ -21,6 +21,7 @@ type Request = {
   inspiration_image_url: string | null;
   instructions: string | null;
   event_date: string | null;
+  event_time?: string | null;
   status: string;
   quoted_price: number | null;
   owner_notes?: string | null;
@@ -66,7 +67,12 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
             .join(" · ")}
         </p>
         {request.instructions && <p className="text-ink/50 italic">&ldquo;{request.instructions}&rdquo;</p>}
-        {request.event_date && <p className="text-xs text-ink/40">Needed: {request.event_date}</p>}
+        {request.event_date && (
+          <p className="text-xs text-ink/40">
+            Needed: {request.event_date}
+            {request.event_time ? ` at ${formatTime12(request.event_time)}` : ""}
+          </p>
+        )}
         <span
           className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full mt-1 ${
             request.status === "pending"
@@ -129,4 +135,9 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
       </div>
     </div>
   );
+}
+
+function formatTime12(t: string) {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }

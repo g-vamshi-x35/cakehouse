@@ -26,3 +26,13 @@ export function todayMonthDayIST(now: Date = new Date()): { month: number; day: 
     .map(Number);
   return { month, day };
 }
+
+/** Today's date in India as "YYYY-MM-DD" (for date columns like event_date). */
+export function todayYmdIST(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
