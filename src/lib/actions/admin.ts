@@ -477,3 +477,38 @@ export async function updatePremiumCakeAction(
   revalidatePath("/dashboard/owner/premium-cakes");
   return { success: true };
 }
+
+// ---------- Phone alerts (ntfy) ----------
+
+export async function sendTestAlertAction(): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const { error } = await supabase.rpc("owner_send_test_alert");
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+export async function updateAlertSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const enabled = formData.get("enabled") === "on";
+  const siteUrl = String(formData.get("siteUrl") ?? "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s]+$/.test(siteUrl)) return { error: "Enter the website address, e.g. https://cakehousekmp.in" };
+  const { error } = await supabase
+    .from("shop_alert_settings")
+    .update({ enabled, site_url: siteUrl, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/owner/alerts");
+  return { success: true };
+}
+
+export async function regenerateAlertTopicAction(): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const topic = `cakehouse-${crypto.randomUUID().replace(/-/g, "")}`;
+  const { error } = await supabase
+    .from("shop_alert_settings")
+    .update({ ntfy_topic: topic, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/owner/alerts");
+  return { success: true };
+}
