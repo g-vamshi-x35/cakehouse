@@ -26,6 +26,15 @@ export const STATUS_STEPS: Record<'owner' | 'employee' | 'delivery', OrderStatus
   delivery: ['out_for_delivery', 'delivered', 'cancelled'],
 };
 
+export type PaymentMethod = 'razorpay' | 'qr_manual' | 'cod';
+
+/** Payment wording that also covers Pay Later orders (method 'cod'). */
+export function paymentLabel(status: PaymentStatus, method?: PaymentMethod | null): string {
+  if (method === 'cod' && status === 'unpaid') return 'Pay Later (on delivery)';
+  if (status === 'advance_pending') return 'Advance — waiting for check';
+  return PAYMENT_STATUS_LABEL[status];
+}
+
 export function formatDate(d: string | null | undefined) {
   if (!d) return '';
   const dt = new Date(d.length === 10 ? `${d}T00:00:00` : d);

@@ -1,15 +1,16 @@
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Centered, Chip, Field, Row, SectionTitle } from '@/components/ui';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Card, Centered, Chip, Field, Row } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { business, openWhatsApp } from '@/lib/business';
-import { ADVANCE_AMOUNT, deliveryChargeFor } from '@/lib/delivery';
+import { ADVANCE_AMOUNT, quoteDelivery } from '@/lib/delivery';
 import { imageSource } from '@/lib/images';
 import { fetchProduct, type Product } from '@/lib/products';
 import { supabase } from '@/lib/supabase';
-import { C } from '@/lib/theme';
+import { C, R } from '@/lib/theme';
 
 const MIN_LEAD_HOURS = 3;
 const SLOTS = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00', '20:00'];
@@ -23,9 +24,50 @@ function slotLabel(t: string) {
   return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.step}>
+      <View style={styles.stepHead}>
+        <View style={styles.stepNum}>
+          <Text style={styles.stepNumText}>{n}</Text>
+        </View>
+        <Text style={styles.stepTitle}>{title}</Text>
+      </View>
+      <View style={{ gap: 12 }}>{children}</View>
+    </View>
+  );
+}
+
+function PayOption({
+  selected,
+  title,
+  sub,
+  onPress,
+}: {
+  selected: boolean;
+  title: string;
+  sub: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.payOpt, selected && styles.payOptOn]}>
+      <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.payTitle}>{title}</Text>
+        <Text style={styles.paySub}>{sub}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile, session } = useAuth();
+  const insets = useSafeAreaInsets();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,6 +86,8 @@ export default function ProductScreen() {
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [coupon, setCoupon] = useState('');
+  const [payMode, setPayMode] = useState<'advance' | 'later'>('advance');
+  const [quote, setQuote] = useState<{ charge: number; location: string | null; for: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -54,8 +98,19 @@ export default function ProductScreen() {
         if (p?.weights.length) setWeight(p.weights[0].label);
         if (p?.flavours.length) setFlavour(p.flavours[0]);
       })
+      .catch(() => setProduct(null))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Delivery charge from the owner's list (database), checked shortly after typing stops.
+  useEffect(() => {
+    const a = address.trim();
+    if (!a) return;
+    const t = setTimeout(() => {
+      quoteDelivery(a).then((q) => q && setQuote({ ...q, for: a }));
+    }, 600);
+    return () => clearTimeout(t);
+  }, [address]);
 
   const days = useMemo(() => {
     const out: { value: string; label: string; sub: string }[] = [];
@@ -71,10 +126,7 @@ export default function ProductScreen() {
     return out;
   }, [now]);
 
-  const slotOk = (d: string, t: string) => {
-    const at = new Date(`${d}T${t}:00`);
-    return at.getTime() - now >= MIN_LEAD_HOURS * 3600 * 1000;
-  };
+  const slotOk = (d: string, t: string) => new Date(`${d}T${t}:00`).getTime() - now >= MIN_LEAD_HOURS * 3600 * 1000;
 
   if (loading) {
     return (
@@ -94,9 +146,10 @@ export default function ProductScreen() {
 
   const unit = product.weights.length ? product.weights.find((w) => w.label === weight)?.price ?? 0 : product.price;
   const subtotal = unit * qty;
-  const delivery = address.trim() ? deliveryChargeFor(address) : 0;
+  const quoteReady = quote != null && quote.for === address.trim();
+  const delivery = address.trim() && quoteReady ? quote.charge : 0;
   const total = subtotal + delivery;
-  const advance = Math.min(ADVANCE_AMOUNT, total);
+  const advance = payMode === 'later' ? 0 : Math.min(ADVANCE_AMOUNT, total);
   const needsSchedule = product.isCake;
   const src = imageSource(product.image);
 
@@ -122,15 +175,15 @@ export default function ProductScreen() {
       p_flavour: flavour ?? '',
       p_custom_message: message,
       p_qty: qty,
-      p_customer_name: name,
-      p_phone: phone,
-      p_address: address,
+      p_customer_name: name.trim(),
+      p_phone: phone.trim(),
+      p_address: address.trim(),
       p_instructions: instructions,
       p_event_date: date,
       p_event_time: time,
-      p_payment_method: 'qr_manual',
+      p_payment_method: payMode === 'later' ? 'pay_later' : 'qr_manual',
       p_coupon_code: coupon,
-      p_delivery_charge: delivery,
+      p_delivery_charge: 0, // the database applies the owner's delivery charges
       p_distance_km: null,
       p_lat: null,
       p_lng: null,
@@ -139,73 +192,78 @@ export default function ProductScreen() {
     const row = Array.isArray(data) ? data[0] : data;
     if (rpcError || !row) {
       const msg = rpcError?.message ?? '';
-      setError(/^(Please|Quantity|This item)/.test(msg) ? msg : 'Could not place your order. Please try again.');
+      setError(/^(Please|Quantity|This item|Too many)/.test(msg) ? msg : 'Could not place your order. Please check your internet and try again.');
       return;
     }
     router.replace({ pathname: '/order-placed/[id]', params: { id: row.order_id } });
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.page }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: product.name }} />
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-        {src ? (
-          <Image source={src} style={styles.hero} contentFit="cover" alt={product.name} />
-        ) : (
-          <View style={[styles.hero, styles.noImg]}>
-            <Text style={{ fontSize: 60 }}>🎂</Text>
+        <View style={styles.headRow}>
+          {src ? (
+            <Image source={src} style={styles.thumb} contentFit="cover" alt={product.name} transition={150} />
+          ) : (
+            <View style={[styles.thumb, styles.noImg]}>
+              <Text style={{ fontSize: 40 }}>🎂</Text>
+            </View>
+          )}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.title}>{product.name}</Text>
+            <Text style={styles.price}>₹{unit}</Text>
+            <Text style={styles.badge}>100% Eggless</Text>
           </View>
-        )}
-
-        <View style={{ gap: 4 }}>
-          <Text style={styles.title}>{product.name}</Text>
-          <Text style={styles.price}>₹{unit}</Text>
-          {product.sku ? <Text style={styles.muted}>SKU {product.sku}</Text> : null}
-          {product.description ? <Text style={styles.desc}>{product.description}</Text> : null}
-          {product.note ? <Text style={styles.note}>{product.note}</Text> : null}
         </View>
+        {product.description ? <Text style={styles.desc}>{product.description}</Text> : null}
+        {product.note ? <Text style={styles.note}>{product.note}</Text> : null}
 
-        {product.weights.length > 0 && (
-          <>
-            <SectionTitle>Size</SectionTitle>
+        <Step n={1} title={product.isCake ? 'Choose your cake' : 'Choose quantity'}>
+          {product.weights.length > 0 && (
             <View style={styles.wrapRow}>
               {product.weights.map((w) => (
                 <Chip key={w.label} label={w.label} sub={`₹${w.price}`} selected={weight === w.label} onPress={() => setWeight(w.label)} />
               ))}
             </View>
-          </>
-        )}
-
-        {product.flavours.length > 1 && (
-          <>
-            <SectionTitle>Flavour</SectionTitle>
+          )}
+          {product.flavours.length > 1 && (
             <View style={styles.wrapRow}>
               {product.flavours.map((f) => (
                 <Chip key={f} label={f} selected={flavour === f} onPress={() => setFlavour(f)} />
               ))}
             </View>
-          </>
-        )}
-
-        <View style={styles.qtyRow}>
-          <SectionTitle>Quantity</SectionTitle>
-          <View style={styles.qtyBox}>
-            <Chip label="−" onPress={() => setQty((q) => Math.max(1, q - 1))} />
-            <Text style={styles.qty}>{qty}</Text>
-            <Chip label="+" onPress={() => setQty((q) => Math.min(50, q + 1))} />
+          )}
+          <View style={styles.qtyRow}>
+            <Text style={styles.label}>Quantity</Text>
+            <View style={styles.qtyBox}>
+              <Pressable accessibilityLabel="Decrease quantity" style={styles.qtyBtn} onPress={() => setQty((q) => Math.max(1, q - 1))}>
+                <Text style={styles.qtyBtnText}>−</Text>
+              </Pressable>
+              <Text style={styles.qty}>{qty}</Text>
+              <Pressable accessibilityLabel="Increase quantity" style={styles.qtyBtn} onPress={() => setQty((q) => Math.min(50, q + 1))}>
+                <Text style={styles.qtyBtnText}>+</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+          {product.isCake && (
+            <Field label="Message on cake (optional)" value={message} onChangeText={setMessage} placeholder='e.g. "Happy Birthday Aarav"' maxLength={60} />
+          )}
+        </Step>
 
-        {product.isCake && <Field label="Message on cake (optional)" value={message} onChangeText={setMessage} placeholder='e.g. "Happy Birthday Aarav"' />}
-
-        <SectionTitle>Delivery details</SectionTitle>
-        <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
-        <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" />
-        <Field label="Delivery address" value={address} onChangeText={setAddress} multiline placeholder="House, street, village / area" autoComplete="street-address" />
+        <Step n={2} title="Your details">
+          <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
+          <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={14} />
+          <Field label="Delivery address" value={address} onChangeText={setAddress} multiline placeholder="House, street, village / area" autoComplete="street-address" />
+          {address.trim() ? (
+            <Text style={styles.deliveryNote}>
+              {quoteReady ? (quote.location ? `Delivery to ${quote.location}: ₹${quote.charge}` : `Delivery: ₹${quote.charge}`) : 'Checking delivery charge…'}
+            </Text>
+          ) : null}
+        </Step>
 
         {needsSchedule && (
-          <>
-            <SectionTitle>Delivery date</SectionTitle>
+          <Step n={3} title="When do you need it?">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {days.map((d) => (
                 <Chip
@@ -220,37 +278,50 @@ export default function ProductScreen() {
                 />
               ))}
             </ScrollView>
-            {date && (
+            {date ? (
               <>
-                <SectionTitle>Delivery time</SectionTitle>
                 <View style={styles.wrapRow}>
                   {SLOTS.filter((t) => slotOk(date, t)).map((t) => (
                     <Chip key={t} label={slotLabel(t)} selected={time === t} onPress={() => setTime(t)} />
                   ))}
                 </View>
                 {SLOTS.every((t) => !slotOk(date, t)) && (
-                  <Text style={styles.note}>No slots left today — please order at least {MIN_LEAD_HOURS} hours ahead.</Text>
+                  <Text style={styles.note}>No times left today — please order at least {MIN_LEAD_HOURS} hours ahead.</Text>
                 )}
               </>
+            ) : (
+              <Text style={styles.muted}>Pick a day, then a time.</Text>
             )}
-          </>
+          </Step>
         )}
 
-        <Field label="Special instructions (optional)" value={instructions} onChangeText={setInstructions} />
-        <Field label="Coupon code (optional)" value={coupon} onChangeText={setCoupon} autoCapitalize="characters" />
+        <Step n={needsSchedule ? 4 : 3} title="How would you like to pay?">
+          <PayOption
+            selected={payMode === 'advance'}
+            title={`Pay ₹${Math.min(ADVANCE_AMOUNT, total)} advance now`}
+            sub="UPI QR · PhonePe · Google Pay — rest on delivery"
+            onPress={() => setPayMode('advance')}
+          />
+          <PayOption
+            selected={payMode === 'later'}
+            title="Pay Later"
+            sub={`No advance — pay the full ₹${total} on delivery`}
+            onPress={() => setPayMode('later')}
+          />
+          <Card>
+            <Row label={`${product.name}${weight ? ` (${weight})` : ''} × ${qty}`} value={`₹${subtotal}`} />
+            <Row label="Delivery" value={address.trim() ? (quoteReady ? `₹${delivery}` : '…') : 'Add address'} />
+            <Row label="Total" value={`₹${total}`} strong />
+            <Row label="Pay now" value={`₹${advance}`} />
+            <Row label="Pay on delivery" value={`₹${total - advance}`} />
+          </Card>
+          <Field label="Special instructions (optional)" value={instructions} onChangeText={setInstructions} />
+          <Field label="Coupon code (optional)" value={coupon} onChangeText={setCoupon} autoCapitalize="characters" />
+        </Step>
 
-        <Card>
-          <Row label={`${product.name}${weight ? ` (${weight})` : ''} × ${qty}`} value={`₹${subtotal}`} />
-          <Row label="Delivery" value={address.trim() ? `₹${delivery}` : 'Enter address'} />
-          <Row label="Total" value={`₹${total}`} strong />
-          <Row label="Advance to pay now" value={`₹${advance}`} />
-          <Text style={styles.muted}>Pay the rest on delivery. Coupon discount (if any) is applied when you place the order.</Text>
-        </Card>
-
-        {!session && <Text style={styles.muted}>Ordering as a guest. Log in from the Account tab to track your orders in the app.</Text>}
+        {!session && <Text style={styles.muted}>Ordering as a guest. Log in from the Account tab to see your orders in the app.</Text>}
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button title={`Place order · Pay ₹${advance} advance`} onPress={placeOrder} loading={submitting} />
         <Button
           title="Order on WhatsApp instead"
           variant="outline"
@@ -261,22 +332,66 @@ export default function ProductScreen() {
           }
         />
       </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.footTotal}>₹{total}</Text>
+          <Text style={styles.footSub}>{payMode === 'later' ? 'Pay on delivery' : `Pay ₹${advance} now`}</Text>
+        </View>
+        <Button
+          title={payMode === 'later' ? 'Place order' : `Place order · Pay ₹${advance}`}
+          onPress={placeOrder}
+          loading={submitting}
+          style={{ flex: 1.6 }}
+        />
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 16, gap: 14, paddingBottom: 40, maxWidth: 700, width: '100%', alignSelf: 'center' },
-  hero: { width: '100%', aspectRatio: 1, borderRadius: 22, borderCurve: 'continuous' },
+  wrap: { padding: 16, gap: 16, paddingBottom: 32, maxWidth: 700, width: '100%', alignSelf: 'center' },
+  headRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  thumb: { width: 110, height: 110, borderRadius: R.lg, borderCurve: 'continuous' },
   noImg: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.cream },
-  title: { fontSize: 26, fontWeight: '800', color: C.ink },
+  title: { fontSize: 22, fontWeight: '800', color: C.ink },
   price: { fontSize: 22, fontWeight: '800', color: C.rose },
-  desc: { fontSize: 15, color: C.ink, lineHeight: 22, marginTop: 4 },
+  badge: { alignSelf: 'flex-start', backgroundColor: C.greenBg, color: C.green, fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 3, borderRadius: R.pill, overflow: 'hidden' },
+  desc: { fontSize: 15, color: C.ink, lineHeight: 22 },
   note: { fontSize: 14, color: C.amber, fontWeight: '600' },
   muted: { color: C.muted, fontSize: 14 },
+  label: { color: C.brown, fontWeight: '700', fontSize: 15 },
+  step: { backgroundColor: C.white, borderRadius: R.lg, padding: 16, gap: 14, borderCurve: 'continuous', borderWidth: 1, borderColor: C.border },
+  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: C.rose, alignItems: 'center', justifyContent: 'center' },
+  stepNumText: { color: C.white, fontWeight: '800', fontSize: 15 },
+  stepTitle: { fontSize: 18, fontWeight: '800', color: C.brown },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   qtyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  qtyBox: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  qty: { fontSize: 18, fontWeight: '800', color: C.ink, minWidth: 24, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  qtyBox: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  qtyBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.border, alignItems: 'center', justifyContent: 'center', backgroundColor: C.creamLight },
+  qtyBtnText: { fontSize: 22, fontWeight: '800', color: C.brown },
+  qty: { fontSize: 20, fontWeight: '800', color: C.ink, minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  deliveryNote: { color: C.green, fontWeight: '700', fontSize: 14 },
+  payOpt: { flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: R.md, borderWidth: 2, borderColor: C.border, backgroundColor: C.creamLight },
+  payOptOn: { borderColor: C.rose, backgroundColor: '#fbefe9' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: C.rose },
+  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: C.rose },
+  payTitle: { fontSize: 16, fontWeight: '800', color: C.ink },
+  paySub: { fontSize: 13, color: C.muted },
   error: { color: C.red, backgroundColor: C.redBg, padding: 12, borderRadius: 12, fontWeight: '600' },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: C.white,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    boxShadow: '0 -6px 20px rgba(43,26,21,0.08)',
+  },
+  footTotal: { fontSize: 22, fontWeight: '800', color: C.brown, fontVariant: ['tabular-nums'] },
+  footSub: { fontSize: 13, color: C.muted },
 });
