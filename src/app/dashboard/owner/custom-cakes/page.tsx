@@ -1,17 +1,14 @@
 import { AdminPageHeader } from "@/components/admin/AdminUI";
 import CustomCakeRequestCard from "@/components/admin/CustomCakeRequestCard";
-import { createClient } from "@/lib/supabase/server";
+import { getCustomCakeRequestsWithPhotos } from "@/lib/data/customCakes";
 
 export default async function CustomCakeRequestsPage() {
-  const supabase = await createClient();
-  const { data: requests } = await supabase
-    .from("custom_cake_requests")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const { requests, error } = await getCustomCakeRequestsWithPhotos();
 
   return (
     <div>
       <AdminPageHeader title="Custom Cake Requests" description="Review, quote and approve customer requests" />
+      {error && <p className="mb-4 rounded-xl bg-red-50 text-red-700 text-sm px-4 py-3">Couldn&apos;t load requests: {error}</p>}
       <div className="space-y-4">
         {(requests ?? []).map((r) => (
           <CustomCakeRequestCard key={r.id} request={r} />

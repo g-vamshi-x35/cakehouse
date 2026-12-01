@@ -87,9 +87,13 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
                 <span>₹{order.total}</span>
               </div>
               <div className="flex justify-between text-ink/50 text-xs">
-                <span>Advance / Paid Method</span>
-                <span className="capitalize">
-                  ₹{order.advance_amount} via {order.payment_method.replace(/_/g, " ")}
+                <span>Payment</span>
+                <span>
+                  {order.payment_method === "cod"
+                    ? "Pay Later (full amount on delivery)"
+                    : order.payment_method === "qr_manual"
+                      ? `₹${order.advance_amount} advance by UPI`
+                      : `₹${order.advance_amount} advance online`}
                 </span>
               </div>
               {order.order_status === "delivered" && (
@@ -144,6 +148,9 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
           orderId={order.id}
           currentStatus={order.order_status}
           paymentStatus={order.payment_status}
+          paymentMethod={order.payment_method}
+          advanceAmount={Number(order.advance_amount)}
+          total={Number(order.total)}
           assignedEmployeeId={order.assigned_employee_id}
           employees={employees ?? []}
           assignedDeliveryId={order.assigned_delivery_id}

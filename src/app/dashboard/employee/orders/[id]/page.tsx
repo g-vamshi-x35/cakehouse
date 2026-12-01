@@ -96,6 +96,9 @@ export default async function EmployeeOrderDetailPage({ params }: { params: Prom
           orderId={order.id}
           currentStatus={order.order_status}
           paymentStatus={order.payment_status}
+          paymentMethod={order.payment_method}
+          advanceAmount={Number(order.advance_amount)}
+          total={Number(order.total)}
           assignedEmployeeId={order.assigned_employee_id}
           employees={[]}
           assignedDeliveryId={order.assigned_delivery_id}

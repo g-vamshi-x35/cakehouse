@@ -1,7 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { FiSearch, FiX } from "react-icons/fi";
+import type { PremiumCakeItem } from "@/lib/data/premium";
 import ProductCard from "@/components/ui/ProductCard";
 import SectionReveal from "@/components/ui/SectionReveal";
 import {
@@ -22,6 +25,20 @@ const SORT_OPTIONS: { id: SortOption; label: string }[] = [
   { id: "price-high", label: "Price: High to Low" },
 ];
 
+// Menu order requested by the owner: all cakes first, then pizza, then
+// samosa, then everything else. Premium cakes sit right after the cakes.
+function menuRank(p: Product): number {
+  if (p.category === "regular-cakes" || p.category === "customized-cakes" || p.type === "cake" || /cakes?\b/i.test(p.name)) {
+    return 0;
+  }
+  if (p.category === "pizza") return 2;
+  if (/samosa/i.test(p.slug) || /samosa/i.test(p.name)) return 3;
+  return 4;
+}
+const PREMIUM_RANK = 1;
+
+type Entry = { kind: "product"; product: Product; rank: number } | { kind: "premium"; cake: PremiumCakeItem; rank: number };
+
 function startingPrice(product: Product): number {
   const priced = product.weightOptions?.filter((w) => w.price != null) ?? [];
   return priced[0]?.price ?? product.price;
@@ -29,12 +46,14 @@ function startingPrice(product: Product): number {
 
 export default function MenuBrowser({
   products,
+  premiumCakes = [],
   initialTag = null,
 }: {
   products: Product[];
+  premiumCakes?: PremiumCakeItem[];
   initialTag?: string | null;
 }) {
-  const [active, setActive] = useState<MenuCategoryId>("all");
+  const [active, setActive] = useState<MenuCategoryId | "premium">("all");
   const [tag, setTag] = useState<string | null>(initialTag);
   const [query, setQuery] = useState("");
   const [weight, setWeight] = useState<string>("any");
@@ -52,8 +71,8 @@ export default function MenuBrowser({
     return Array.from(set);
   }, [products]);
 
-  const items = useMemo(() => {
-    let result = active === "all" ? products : products.filter((p) => p.category === active);
+  const items = useMemo((): Entry[] => {
+    let result = active === "all" ? products : active === "premium" ? [] : products.filter((p) => p.category === active);
     if (tag) result = result.filter((p) => p.tags?.includes(tag));
     if (query.trim()) result = searchProducts(result, query);
     if (weight !== "any") {
@@ -79,10 +98,29 @@ export default function MenuBrowser({
         break;
       case "popular":
       default:
-        sorted.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+        sorted.sort(
+          (a, b) => menuRank(a) - menuRank(b) || Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+        );
     }
-    return sorted;
-  }, [products, active, tag, query, weight, availableToday, sort]);
+    const entries: Entry[] = sorted.map((product) => ({ kind: "product", product, rank: menuRank(product) }));
+
+    // Premium cakes: shown with cakes (and on their own tab), never orderable while unavailable.
+    const showPremium =
+      (active === "all" || active === "premium") && !tag && weight === "any" && !availableToday;
+    if (showPremium) {
+      const q = query.trim().toLowerCase();
+      const premium = premiumCakes
+        .filter((c) => !q || c.name.toLowerCase().includes(q) || "premium cake".includes(q))
+        .map((cake) => ({ kind: "premium" as const, cake, rank: PREMIUM_RANK }));
+      if (sort === "popular") {
+        const at = entries.findIndex((e) => e.rank > PREMIUM_RANK);
+        entries.splice(at === -1 ? entries.length : at, 0, ...premium);
+      } else {
+        entries.push(...premium);
+      }
+    }
+    return entries;
+  }, [products, premiumCakes, active, tag, query, weight, availableToday, sort]);
 
   function resetFilters() {
     setActive("all");
@@ -115,7 +153,11 @@ export default function MenuBrowser({
         </div>
 
         <div className="flex flex-wrap justify-center gap-3 mb-4">
-          {menuCategories.map((cat) => (
+          {[
+            ...menuCategories.slice(0, 3),
+            ...(premiumCakes.length ? [{ id: "premium" as const, label: "Premium Cakes" }] : []),
+            ...menuCategories.slice(3),
+          ].map((cat) => (
             <button
               key={cat.id}
               onClick={() => setActive(cat.id)}
@@ -196,9 +238,13 @@ export default function MenuBrowser({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {items.map((product, i) => (
-              <SectionReveal key={product.id} delay={(i % 3) * 0.08} y={24}>
-                <ProductCard product={product} />
+            {items.map((entry, i) => (
+              <SectionReveal
+                key={entry.kind === "product" ? entry.product.id : `premium-${entry.cake.slug}`}
+                delay={(i % 3) * 0.08}
+                y={24}
+              >
+                {entry.kind === "product" ? <ProductCard product={entry.product} /> : <PremiumMenuCard cake={entry.cake} />}
               </SectionReveal>
             ))}
           </div>
@@ -210,5 +256,39 @@ export default function MenuBrowser({
         </p>
       </div>
     </section>
+  );
+}
+
+function PremiumMenuCard({ cake }: { cake: PremiumCakeItem }) {
+  return (
+    <Link
+      href="/premium-cakes"
+      className="group block rounded-3xl bg-cream overflow-hidden ring-1 ring-gold/25 hover:ring-gold transition-shadow"
+    >
+      <div className="relative aspect-[4/3] bg-cream-light">
+        {cake.images[0] && (
+          <Image
+            src={cake.images[0]}
+            alt={cake.name}
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            className={`object-cover ${cake.isAvailable ? "" : "grayscale-[35%]"}`}
+          />
+        )}
+        <span className="absolute top-3 left-3 rounded-full bg-gold text-espresso text-[11px] font-bold tracking-wide px-3 py-1">
+          Premium
+        </span>
+      </div>
+      <div className="p-5">
+        <h3 className="font-heading text-xl text-brown">{cake.name}</h3>
+        {cake.isAvailable ? (
+          <p className="text-sm text-rose font-semibold mt-1">Available — see details</p>
+        ) : (
+          <p className="mt-2 inline-block rounded-full bg-ink/10 text-ink/60 text-xs font-semibold px-3 py-1">
+            Currently Unavailable
+          </p>
+        )}
+      </div>
+    </Link>
   );
 }

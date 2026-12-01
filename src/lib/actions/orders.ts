@@ -3,9 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { getProductById } from "@/lib/data/products";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { geocodeAddress, reverseGeocode, distanceFromShopKm } from "@/lib/delivery/geocode";
-import { calculateDeliveryCharge, FLAT_RATE_ACTIVE, FLAT_RATE } from "@/lib/delivery/pricing";
-import { matchVillageCharge } from "@/lib/delivery/villages";
+import { reverseGeocode, distanceFromShopKm } from "@/lib/delivery/geocode";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
 import { cleanText, isHm, isValidPhone, isYmd } from "@/lib/security/validate";
 
@@ -23,7 +21,7 @@ export type QuickOrderInput = {
   deliveryInstructions?: string;
   eventDate?: string;
   eventTime?: string;
-  paymentMethod: "razorpay" | "qr_manual";
+  paymentMethod: "qr_manual" | "pay_later";
   couponCode?: string;
   deliveryCharge?: number;
   deliveryDistanceKm?: number;
@@ -32,104 +30,60 @@ export type QuickOrderInput = {
 };
 
 export type DeliveryChargeResult =
-  | { ok: true; charge: number; distanceKm: number | null; lat: number | null; lng: number | null }
+  | { ok: true; charge: number; location: string | null; distanceKm: number | null; lat: number | null; lng: number | null }
   | { ok: false };
 
-// A bakery serving this area realistically never delivers 100km+ — treat
-// anything past this as a bad geocode match rather than a real address,
-// even though the search is already boxed to the local region (defense in
-// depth, not just relying on the viewbox).
+// A bakery serving this area realistically never delivers 100km+.
 const MAX_PLAUSIBLE_DELIVERY_KM = 100;
 
-// While the flat rate is active, the charge doesn't depend on distance at
-// all — so a geocoding failure shouldn't block it from being charged.
-// (This is what caused the flat rate to still show ₹0 for addresses the
-// free geocoder couldn't parse: the old code returned ok:false whenever
-// geocoding failed, regardless of whether the charge even needed the
-// distance.) Falls back to the old distance-required behavior once the
-// flat rate is switched off.
-function flatRateFallback(): DeliveryChargeResult {
-  if (!FLAT_RATE_ACTIVE) return { ok: false };
-  return { ok: true, charge: FLAT_RATE, distanceKm: null, lat: null, lng: null };
+/**
+ * Delivery charge preview for checkout. The charge comes from the owner's
+ * Delivery Charges list in the database (get_delivery_quote) — the same
+ * function place_quick_order uses, so the preview always matches what is
+ * charged, on the website and in the mobile app.
+ */
+async function quoteFor(address: string): Promise<{ charge: number; location: string | null } | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_delivery_quote", { p_address: address });
+  if (error || !data) return null;
+  const q = data as { charge: number | string; location: string | null };
+  return { charge: Number(q.charge), location: q.location };
 }
 
-// Never blocks checkout — a failed lookup just means the UI falls back to
-// a flat default charge and asks the customer to confirm the exact fee on
-// WhatsApp, since this uses the free (best-effort) OpenStreetMap geocoder.
 export async function calculateDeliveryChargeAction(address: string): Promise<DeliveryChargeResult> {
   address = cleanText(address, 300);
-  if (!address) return { ok: false };
-  if (!(await allow("geocode"))) return flatRateFallback();
-
-  // A known local village always wins — it's a fixed price the owner set
-  // directly, and skips the free geocoder (and its history of mismatches)
-  // entirely for the addresses we deliver to most.
-  const villageMatch = matchVillageCharge(address);
-  if (villageMatch) {
-    return { ok: true, charge: villageMatch.charge, distanceKm: null, lat: null, lng: null };
-  }
-
-  const location = await geocodeAddress(address.trim());
-  if (!location) return flatRateFallback();
-
-  const distanceKm = distanceFromShopKm(location.lat, location.lng);
-  if (distanceKm > MAX_PLAUSIBLE_DELIVERY_KM) return flatRateFallback();
-
-  const charge = calculateDeliveryCharge(distanceKm);
-
-  return { ok: true, charge, distanceKm, lat: location.lat, lng: location.lng };
+  if (!address || !isSupabaseConfigured()) return { ok: false };
+  if (!(await allow("geocode"))) return { ok: false };
+  const q = await quoteFor(address);
+  if (!q) return { ok: false };
+  return { ok: true, charge: q.charge, location: q.location, distanceKm: null, lat: null, lng: null };
 }
 
 export type DeliveryChargeFromCoordsResult =
-  | { ok: true; charge: number; distanceKm: number; lat: number; lng: number; address: string | null }
+  | { ok: true; charge: number; location: string | null; distanceKm: number; lat: number; lng: number; address: string | null }
   | { ok: false };
 
-// Used by "Use My Current Location" — the device's own GPS coordinates are
-// far more reliable than trying to parse a typed address through a free
-// text geocoder, since there's no ambiguity to resolve at all. Reverse
-// geocodes only to prefill a readable address for the order/kitchen; the
-// charge itself comes straight from the coordinates.
+// "Use My Current Location": turns the phone's GPS position into a readable
+// address (prefilled for the kitchen/delivery boy), then prices it the same way.
 export async function calculateDeliveryChargeFromCoordsAction(
   lat: number,
   lng: number
 ): Promise<DeliveryChargeFromCoordsResult> {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { ok: false };
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isSupabaseConfigured()) return { ok: false };
   if (!(await allow("geocode"))) return { ok: false };
 
   const distanceKm = distanceFromShopKm(lat, lng);
   if (distanceKm > MAX_PLAUSIBLE_DELIVERY_KM) return { ok: false };
 
   const address = await reverseGeocode(lat, lng);
-  const villageMatch = address ? matchVillageCharge(address) : null;
-  const charge = villageMatch ? villageMatch.charge : calculateDeliveryCharge(distanceKm);
-
-  return { ok: true, charge, distanceKm, lat, lng, address };
+  const q = await quoteFor(address ?? "");
+  if (!q) return { ok: false };
+  return { ok: true, charge: q.charge, location: q.location, distanceKm, lat, lng, address };
 }
 
 export type PlaceOrderResult =
   | { ok: true; orderId: string; orderNumber: string; total: number; advanceAmount: number }
   | { ok: false; error: string };
-
-// The delivery charge shown in the browser is only a preview: recompute it
-// here from the submitted address/coordinates so it can't be edited down.
-// Mirrors calculateDeliveryChargeAction / ...FromCoordsAction, but skips the
-// slow geocoder whenever the answer doesn't depend on it.
-async function resolveDeliveryCharge(input: QuickOrderInput): Promise<number> {
-  const village = matchVillageCharge(input.address);
-  if (village) return village.charge;
-  if (FLAT_RATE_ACTIVE) return FLAT_RATE;
-
-  if (Number.isFinite(input.deliveryLat) && Number.isFinite(input.deliveryLng)) {
-    const km = distanceFromShopKm(input.deliveryLat!, input.deliveryLng!);
-    if (km <= MAX_PLAUSIBLE_DELIVERY_KM) return calculateDeliveryCharge(km);
-  }
-  const result = await calculateDeliveryChargeAction(input.address);
-  if (result.ok) return result.charge;
-  // Address couldn't be priced: the UI already tells the customer the fee
-  // will be confirmed on WhatsApp. Never accept less than the client's own
-  // preview, and never a negative value.
-  return Math.max(0, Math.round(input.deliveryCharge ?? 0));
-}
 
 export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<PlaceOrderResult> {
   // Never trust the browser: clean and size-limit every text field.
@@ -176,8 +130,6 @@ export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<
     return { ok: false, error: "This item is currently unavailable." };
   }
 
-  const deliveryCharge = await resolveDeliveryCharge(input);
-
   // place_quick_order (migration 0025) validates the price, coupon and
   // customer inside the database, so this works with the public key alone —
   // no service-role key needed for ordering.
@@ -194,9 +146,10 @@ export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<
     p_instructions: input.deliveryInstructions ?? "",
     p_event_date: input.eventDate || null,
     p_event_time: input.eventTime || null,
-    p_payment_method: input.paymentMethod === "qr_manual" ? "qr_manual" : "razorpay",
+    p_payment_method: input.paymentMethod === "pay_later" ? "pay_later" : "qr_manual",
     p_coupon_code: input.couponCode ?? "",
-    p_delivery_charge: deliveryCharge,
+    // Ignored by the database: it applies the owner's delivery charges itself.
+    p_delivery_charge: 0,
     p_distance_km: input.deliveryDistanceKm ?? null,
     p_lat: input.deliveryLat ?? null,
     p_lng: input.deliveryLng ?? null,

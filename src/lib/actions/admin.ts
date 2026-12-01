@@ -199,12 +199,18 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
 
 export async function confirmAdvancePaymentAction(orderId: string) {
   const { supabase } = await requireStaffClient();
+  // Only an order that really has an advance still waiting can be confirmed
+  // (never a Pay Later order, never twice).
   const { data: order } = await supabase
     .from("orders")
     .update({ payment_status: "advance_paid" as PaymentStatus, order_status: "confirmed" })
     .eq("id", orderId)
+    .in("payment_status", ["advance_pending", "unpaid"])
+    .neq("payment_method", "cod")
+    .gt("advance_amount", 0)
     .select("order_number, customer_id, advance_amount")
     .maybeSingle();
+  if (!order) return;
 
   if (order?.customer_id) {
     await supabase.from("notifications").insert({
@@ -218,6 +224,32 @@ export async function confirmAdvancePaymentAction(orderId: string) {
   await logActivity("Confirmed advance payment", "order", orderId);
   revalidatePath("/dashboard/owner/orders");
   revalidatePath(`/dashboard/owner/orders/${orderId}`);
+}
+
+export async function markPaidInFullAction(orderId: string) {
+  const { supabase } = await requireStaffClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .update({ payment_status: "paid_full" as PaymentStatus })
+    .eq("id", orderId)
+    .in("payment_status", ["unpaid", "advance_pending", "advance_paid"])
+    .select("order_number, customer_id, total")
+    .maybeSingle();
+  if (!order) return;
+
+  if (order.customer_id) {
+    await supabase.from("notifications").insert({
+      user_id: order.customer_id,
+      title: `Payment received for #${order.order_number}`,
+      body: `Thank you! Your order of ₹${order.total} is fully paid.`,
+      type: "payment",
+    });
+  }
+
+  await logActivity("Marked order fully paid", "order", orderId);
+  revalidatePath("/dashboard/owner/orders");
+  revalidatePath(`/dashboard/owner/orders/${orderId}`);
+  revalidatePath(`/dashboard/employee/orders/${orderId}`);
 }
 
 export async function assignEmployeeAction(orderId: string, employeeId: string) {
@@ -458,6 +490,7 @@ export async function updatePremiumCakeAction(
   const rawPrice = String(formData.get("price") ?? "").trim();
   const priceLabel = String(formData.get("priceLabel") ?? "").trim();
   const isActive = formData.get("isActive") === "on";
+  const isAvailable = formData.get("isAvailable") === "on";
 
   let price: number | null = null;
   if (rawPrice !== "") {
@@ -470,12 +503,19 @@ export async function updatePremiumCakeAction(
 
   const { error } = await supabase
     .from("premium_cakes")
-    .update({ price, price_label: priceLabel || null, is_active: isActive, updated_at: new Date().toISOString() })
+    .update({
+      price,
+      price_label: priceLabel || null,
+      is_active: isActive,
+      is_available: isAvailable,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", cakeId);
   if (error) return { error: error.message };
 
   await logActivity(price == null ? "Cleared premium cake price" : `Set premium cake price to ₹${price}`, "premium_cake", cakeId);
   revalidatePath("/premium-cakes");
+  revalidatePath("/menu");
   revalidatePath("/");
   revalidatePath("/dashboard/owner/premium-cakes");
   return { success: true };
@@ -513,5 +553,69 @@ export async function regenerateAlertTopicAction(): Promise<ActionState> {
     .eq("id", 1);
   if (error) return { error: error.message };
   revalidatePath("/dashboard/owner/alerts");
+  return { success: true };
+}
+
+// ---------- Delivery charges ----------
+
+function parseCharge(raw: FormDataEntryValue | null): number | null {
+  const n = Number(String(raw ?? "").trim());
+  if (!Number.isFinite(n) || n < 0 || n > 2000) return null;
+  return Math.round(n * 100) / 100;
+}
+
+function revalidateDelivery() {
+  revalidatePath("/dashboard/owner/delivery");
+}
+
+export async function saveDeliveryLocationAction(
+  locationId: string | null,
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const name = cleanText(formData.get("name"), 60);
+  const aliases = cleanText(formData.get("aliases"), 300)
+    .split(",")
+    .map((a) => a.trim().toLowerCase())
+    .filter((a) => a.length >= 3)
+    .slice(0, 10);
+  const charge = parseCharge(formData.get("charge"));
+  const isActive = formData.get("isActive") === "on";
+
+  if (name.length < 3) return { error: "Enter the location name (at least 3 letters)." };
+  if (charge == null) return { error: "Enter a charge between ₹0 and ₹2000." };
+
+  const row = { name, aliases, charge, is_active: isActive, updated_at: new Date().toISOString() };
+  const { error } = locationId
+    ? await supabase.from("delivery_locations").update(row).eq("id", locationId)
+    : await supabase.from("delivery_locations").insert({ ...row, sort_order: 100 });
+  if (error) {
+    return { error: /duplicate|unique/i.test(error.message) ? "That location already exists." : error.message };
+  }
+
+  await logActivity(`${locationId ? "Updated" : "Added"} delivery charge: ${name} ₹${charge}`, "delivery_location", locationId ?? undefined);
+  revalidateDelivery();
+  return { success: true };
+}
+
+export async function deleteDeliveryLocationAction(locationId: string) {
+  const { supabase } = await requireOwnerClient();
+  await supabase.from("delivery_locations").delete().eq("id", locationId);
+  await logActivity("Removed delivery location", "delivery_location", locationId);
+  revalidateDelivery();
+}
+
+export async function updateDefaultDeliveryChargeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const charge = parseCharge(formData.get("defaultCharge"));
+  if (charge == null) return { error: "Enter a charge between ₹0 and ₹2000." };
+  const { error } = await supabase
+    .from("delivery_settings")
+    .update({ default_charge: charge, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+  await logActivity(`Set default delivery charge to ₹${charge}`, "delivery_settings");
+  revalidateDelivery();
   return { success: true };
 }

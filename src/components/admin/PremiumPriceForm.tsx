@@ -8,11 +8,13 @@ export default function PremiumPriceForm({
   price,
   priceLabel,
   isActive,
+  isAvailable,
 }: {
   id: string;
   price: number | null;
   priceLabel: string | null;
   isActive: boolean;
+  isAvailable: boolean;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(updatePremiumCakeAction.bind(null, id), null);
 
@@ -43,6 +45,10 @@ export default function PremiumPriceForm({
       </label>
       <label className="flex items-center gap-2 text-sm text-ink/70 pb-2">
         <input name="isActive" type="checkbox" defaultChecked={isActive} className="w-4 h-4 accent-rose" /> Visible
+      </label>
+      <label className="flex items-center gap-2 text-sm text-ink/70 pb-2">
+        <input name="isAvailable" type="checkbox" defaultChecked={isAvailable} className="w-4 h-4 accent-rose" /> Available
+        to order
       </label>
       <button
         type="submit"

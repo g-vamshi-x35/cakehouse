@@ -30,7 +30,9 @@ type OrderRow = {
   delivery_charge: number;
   delivery_distance_km: number | null;
   event_date: string | null;
+  event_time?: string | null;
   payment_status: PaymentStatus;
+  payment_method?: "razorpay" | "qr_manual" | "cod";
 };
 
 type OrderItemRow = {
@@ -42,7 +44,7 @@ type OrderItemRow = {
 
 const PAYMENT_STATUS_LABEL: Record<PaymentStatus, { text: string; className: string }> = {
   unpaid: { text: "Unpaid", className: "bg-red-100 text-red-700" },
-  advance_pending: { text: "Advance Pending", className: "bg-amber-100 text-amber-700" },
+  advance_pending: { text: "Advance — waiting for our check", className: "bg-amber-100 text-amber-700" },
   advance_paid: { text: "Advance Paid", className: "bg-green-100 text-green-700" },
   paid_full: { text: "Paid in Full", className: "bg-green-100 text-green-700" },
   refunded: { text: "Refunded", className: "bg-gray-100 text-gray-600" },
@@ -84,7 +86,13 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
     `Hi ${business.name}! I just placed order ${order?.order_number ?? orderId} on the website.`
   );
   const deliveryDate = formatDate(order?.event_date ?? null);
-  const statusInfo = order ? PAYMENT_STATUS_LABEL[order.payment_status] : null;
+  const isPayLater = order ? order.payment_method === "cod" : method === "later";
+  const statusInfo = order
+    ? isPayLater && order.payment_status === "unpaid"
+      ? { text: "Pay Later — pay on delivery", className: "bg-blue-100 text-blue-700" }
+      : PAYMENT_STATUS_LABEL[order.payment_status]
+    : null;
+  const needsAdvance = order ? order.payment_status === "advance_pending" : method === "qr";
 
   return (
     <>
@@ -95,7 +103,15 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
 
           <div>
             <h2 className="font-heading text-2xl text-brown">🎉 Thank You!</h2>
-            <p className="text-ink/70 mt-1">Your order has been placed successfully.</p>
+            <p className="text-ink/70 mt-1">
+              {isPayLater
+                ? "Your order is confirmed. Please pay the full amount when your order is delivered."
+                : needsAdvance
+                  ? "Your order has been placed. Please pay the ₹" +
+                    (order?.advance_amount ?? (Number(amount) || QUICK_ORDER_ADVANCE_AMOUNT)) +
+                    " advance below if you haven't already — we confirm it once we see your payment."
+                  : "Your order has been placed successfully."}
+            </p>
           </div>
 
           {order ? (
@@ -136,9 +152,12 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
                 />
               )}
               <DetailRow label="Total Amount" value={`₹${order.total}`} />
-              <DetailRow label="Advance Paid" value={`₹${order.advance_amount}`} />
               <DetailRow
-                label="Remaining Amount"
+                label="Payment"
+                value={isPayLater ? "Pay Later (on delivery)" : `₹${order.advance_amount} advance by UPI`}
+              />
+              <DetailRow
+                label={isPayLater ? "To pay on delivery" : "Remaining on delivery"}
                 value={`₹${Math.max(0, order.total - order.advance_amount)}`}
               />
               <DetailRow
@@ -158,12 +177,13 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
             <p className="text-ink/70">Your order has been placed. We&apos;ll start preparing it soon!</p>
           )}
 
-          {method === "qr" && (
+          {needsAdvance && (
             <div className="text-left">
-              <p className="text-sm font-semibold text-brown mb-3 text-center">
-                Please complete your advance payment now
-              </p>
-              <PaymentQrCard amount={Number(amount) || QUICK_ORDER_ADVANCE_AMOUNT} />
+              <p className="text-sm font-semibold text-brown mb-3 text-center">Advance payment</p>
+              <PaymentQrCard
+                amount={order?.advance_amount ?? (Number(amount) || QUICK_ORDER_ADVANCE_AMOUNT)}
+                orderNumber={order?.order_number}
+              />
             </div>
           )}
 

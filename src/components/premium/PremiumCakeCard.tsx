@@ -14,6 +14,7 @@ export default function PremiumCakeCard({ cake, priority = false }: { cake: Prem
   const trackRef = useRef<HTMLDivElement>(null);
   const count = cake.images.length;
   const price = formatPremiumPrice(cake.price, cake.priceLabel);
+  const unavailable = !cake.isAvailable;
 
   const goTo = (i: number) => {
     const next = (i + count) % count;
@@ -53,6 +54,11 @@ export default function PremiumCakeCard({ cake, priority = false }: { cake: Prem
         </div>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-espresso/45 to-transparent" />
+        {unavailable && (
+          <span className="absolute top-3 left-3 rounded-full bg-espresso/85 text-cream text-[11px] font-semibold tracking-wide px-3 py-1">
+            Currently Unavailable
+          </span>
+        )}
 
         {count > 1 && (
           <>
@@ -95,14 +101,23 @@ export default function PremiumCakeCard({ cake, priority = false }: { cake: Prem
         <p className={`font-semibold ${price ? "text-lg text-brown" : "text-ink/55 italic font-normal text-sm sm:text-base"}`}>
           {price ?? "Price on request"}
         </p>
-        <a
-          href={whatsappHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-auto inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-espresso text-cream px-3 py-2.5 sm:px-5 sm:py-3 text-[13px] sm:text-sm font-semibold tracking-wide transition-colors duration-300 hover:bg-gold hover:text-espresso"
-        >
-          <FaWhatsapp size={16} /> {price ? "Order on WhatsApp" : "Ask for price"}
-        </a>
+        {unavailable ? (
+          <span
+            aria-disabled="true"
+            className="mt-auto inline-flex items-center justify-center whitespace-nowrap rounded-full bg-ink/10 text-ink/50 px-3 py-2.5 sm:px-5 sm:py-3 text-[13px] sm:text-sm font-semibold cursor-not-allowed"
+          >
+            Currently Unavailable
+          </span>
+        ) : (
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-auto inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-espresso text-cream px-3 py-2.5 sm:px-5 sm:py-3 text-[13px] sm:text-sm font-semibold tracking-wide transition-colors duration-300 hover:bg-gold hover:text-espresso"
+          >
+            <FaWhatsapp size={16} /> {price ? "Order on WhatsApp" : "Ask for price"}
+          </a>
+        )}
       </div>
     </article>
   );

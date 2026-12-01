@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { FaWhatsapp } from "react-icons/fa";
 import PremiumCakeCard from "@/components/premium/PremiumCakeCard";
 import SectionReveal from "@/components/ui/SectionReveal";
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 
 export default async function PremiumCakesPage() {
   const cakes = await getPremiumCakes();
+  const anyAvailable = cakes.some((c) => c.isAvailable);
 
   return (
     <>
@@ -38,6 +40,12 @@ export default async function PremiumCakesPage() {
             {cakes.length} handcrafted signature cakes — rich chocolate, fresh fruit, playful themes and elegant
             celebration designs. 100% eggless, baked fresh to order.
           </p>
+          {!anyAvailable && (
+            <p className="mt-6 inline-block rounded-full bg-cream/10 ring-1 ring-gold/40 text-cream px-5 py-2 text-sm">
+              Premium cakes are currently unavailable — have a look, and order from our{" "}
+              <Link href="/menu" className="text-gold font-semibold underline underline-offset-2">regular menu</Link> meanwhile.
+            </p>
+          )}
         </div>
       </section>
 
@@ -51,6 +59,7 @@ export default async function PremiumCakesPage() {
             ))}
           </div>
 
+          {anyAvailable && (
           <div className="mt-16 rounded-[2rem] bg-espresso text-cream p-8 md:p-12 text-center max-w-3xl mx-auto">
             <p className="text-gold tracking-[0.35em] uppercase text-xs font-semibold mb-3">Made For Your Moment</p>
             <h2 className="font-heading text-3xl md:text-4xl mb-4">Want a size, flavour or design you don&apos;t see?</h2>
@@ -66,6 +75,7 @@ export default async function PremiumCakesPage() {
               <FaWhatsapp /> Chat With Us
             </a>
           </div>
+          )}
         </div>
       </section>
     </>

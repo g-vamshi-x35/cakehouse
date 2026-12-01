@@ -1,5 +1,3 @@
-import { SUPABASE_URL } from "@/lib/supabase/config";
-
 /** Trim, drop control characters (keeps newlines/tabs) and cap the length. */
 export function cleanText(value: unknown, max: number): string {
   return String(value ?? "")
@@ -19,12 +17,6 @@ export function isValidPhone(phone: string): boolean {
 
 export function isValidEmail(email: string): boolean {
   return email.length <= 254 && /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/.test(email);
-}
-
-/** Only photos uploaded to our own storage bucket are accepted. */
-export function isOwnUploadUrl(url: string): boolean {
-  const prefix = `${SUPABASE_URL.replace(/\/+$/, "")}/storage/v1/object/public/uploads/`;
-  return url.startsWith(prefix) && !url.includes("..") && /^[\w\-./%]+$/.test(url.slice(prefix.length));
 }
 
 /** Safe in-app redirect target after login: a local path only (blocks //evil.com and /\evil.com). */

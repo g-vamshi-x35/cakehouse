@@ -6,7 +6,7 @@ import Image from "next/image";
 import toast from "react-hot-toast";
 import { FiMinus, FiPlus, FiClock, FiX, FiTag, FiCheck, FiCheckCircle, FiMapPin } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
-import { SiRazorpay, SiPhonepe, SiGooglepay, SiPaytm } from "react-icons/si";
+import { SiPhonepe, SiGooglepay } from "react-icons/si";
 import type { Product } from "@/data/products";
 import { useQuickOrder } from "./QuickOrderContext";
 import {
@@ -19,25 +19,6 @@ import { QUICK_ORDER_ADVANCE_AMOUNT, MIN_LEAD_HOURS, MAX_LEAD_HOURS_NOTICE } fro
 import PaymentQrCard from "@/components/checkout/PaymentQrCard";
 import { business } from "@/data/business";
 import { buildWhatsAppLink, orderOnWhatsAppLink } from "@/lib/whatsapp";
-
-const RAZORPAY_KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 const inputClasses =
   "w-full rounded-xl border border-brown/20 bg-cream-light px-4 py-3 text-sm text-ink placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-rose/60 transition-shadow";
@@ -120,10 +101,13 @@ function QuickOrderModalInner({
 
   const [delivery, setDelivery] = useState<{
     charge: number;
+    location: string | null;
     distanceKm: number | null;
     lat: number | null;
     lng: number | null;
   } | null>(null);
+  // "advance" = pay ₹100 now by UPI; "later" = pay the whole amount on delivery.
+  const [payMode, setPayMode] = useState<"advance" | "later">("advance");
   const [deliveryStatus, setDeliveryStatus] = useState<"idle" | "loading" | "done" | "failed">("idle");
   const [lastCheckedAddress, setLastCheckedAddress] = useState("");
   const [locating, setLocating] = useState(false);
@@ -138,7 +122,7 @@ function QuickOrderModalInner({
   const subtotal = unitPrice != null ? unitPrice * qty : null;
   const deliveryCharge = delivery?.charge ?? 0;
   const total = subtotal != null ? Math.max(0, subtotal - discount) + deliveryCharge : null;
-  const advanceAmount = total != null ? Math.min(QUICK_ORDER_ADVANCE_AMOUNT, total) : null;
+  const advanceAmount = total != null ? (payMode === "later" ? 0 : Math.min(QUICK_ORDER_ADVANCE_AMOUNT, total)) : null;
   const remaining = total != null && advanceAmount != null ? total - advanceAmount : null;
 
   // Shared by the address-field blur handler and the submit button — the
@@ -156,7 +140,13 @@ function QuickOrderModalInner({
       setDeliveryStatus("failed");
       return null;
     }
-    const resolved = { charge: result.charge, distanceKm: result.distanceKm, lat: result.lat, lng: result.lng };
+    const resolved = {
+      charge: result.charge,
+      location: result.location,
+      distanceKm: result.distanceKm,
+      lat: result.lat,
+      lng: result.lng,
+    };
     setDelivery(resolved);
     setDeliveryStatus("done");
     return resolved;
@@ -193,7 +183,13 @@ function QuickOrderModalInner({
         }
         if (result.address) setAddress(result.address);
         setLastCheckedAddress(result.address ?? address.trim());
-        setDelivery({ charge: result.charge, distanceKm: result.distanceKm, lat: result.lat, lng: result.lng });
+        setDelivery({
+          charge: result.charge,
+          location: result.location,
+          distanceKm: result.distanceKm,
+          lat: result.lat,
+          lng: result.lng,
+        });
         setDeliveryStatus("done");
         toast.success("Location detected — delivery charge updated.");
       },
@@ -258,7 +254,7 @@ function QuickOrderModalInner({
       currentDelivery = await resolveDeliveryCharge(trimmedAddress);
     }
 
-    const paymentMethod: "razorpay" | "qr_manual" = RAZORPAY_KEY_ID ? "razorpay" : "qr_manual";
+    const paymentMethod: "qr_manual" | "pay_later" = payMode === "later" ? "pay_later" : "qr_manual";
 
     const result = await placeQuickOrderAction({
       productId: product.id,
@@ -276,7 +272,6 @@ function QuickOrderModalInner({
       eventTime: eventTime || undefined,
       paymentMethod,
       couponCode: couponCode || undefined,
-      deliveryCharge: currentDelivery?.charge || undefined,
       deliveryDistanceKm: currentDelivery?.distanceKm ?? undefined,
       deliveryLat: currentDelivery?.lat ?? undefined,
       deliveryLng: currentDelivery?.lng ?? undefined,
@@ -288,79 +283,20 @@ function QuickOrderModalInner({
       return;
     }
 
-    if (paymentMethod === "qr_manual") {
-      setSubmitting(false);
-      setQrPendingOrder({
-        orderId: result.orderId,
-        orderNumber: result.orderNumber,
-        total: result.total,
-        advanceAmount: result.advanceAmount,
-        deliveryDate: eventDate || undefined,
-      });
+    setSubmitting(false);
+    if (paymentMethod === "pay_later") {
+      onClose();
+      router.push(`/checkout/success/${result.orderId}?method=later`);
       return;
     }
-
-    const scriptLoaded = await loadRazorpayScript();
-    if (!scriptLoaded || !window.Razorpay) {
-      setSubmitting(false);
-      toast.error("Couldn't load the payment gateway. Please try again.");
-      return;
-    }
-
-    const createRes = await fetch("/api/payments/create-order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: result.orderId, amount: result.advanceAmount }),
+    // Advance: show the UPI payment screen next.
+    setQrPendingOrder({
+      orderId: result.orderId,
+      orderNumber: result.orderNumber,
+      total: result.total,
+      advanceAmount: result.advanceAmount,
+      deliveryDate: eventDate || undefined,
     });
-    const createData = await createRes.json();
-    if (!createRes.ok) {
-      setSubmitting(false);
-      toast.error(createData.error || "Could not start payment.");
-      return;
-    }
-
-    const razorpay = new window.Razorpay({
-      key: createData.keyId,
-      amount: createData.amount,
-      currency: createData.currency,
-      name: business.name,
-      description: `${product.name} — Order ${result.orderNumber}`,
-      order_id: createData.razorpayOrderId,
-      prefill: { name, contact: phone },
-      theme: { color: "#c37960" },
-      handler: async (response: {
-        razorpay_order_id: string;
-        razorpay_payment_id: string;
-        razorpay_signature: string;
-      }) => {
-        const verifyRes = await fetch("/api/payments/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            orderId: result.orderId,
-            razorpayOrderId: response.razorpay_order_id,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature,
-            isAdvance: true,
-          }),
-        }).catch(() => null);
-        if (!verifyRes?.ok) {
-          // Razorpay took the money but our server couldn't confirm it (network
-          // blip, etc.). Tell the customer instead of silently showing success,
-          // and stop them paying twice — staff can confirm it manually.
-          toast.error(
-            `We couldn't confirm your payment automatically. Please don't pay again — share order ${result.orderNumber} with us on WhatsApp and we'll confirm it.`,
-            { duration: 10000 }
-          );
-        }
-        onClose();
-        router.push(`/checkout/success/${result.orderId}?method=razorpay`);
-      },
-      modal: {
-        ondismiss: () => setSubmitting(false),
-      },
-    });
-    razorpay.open();
   }
 
   function handleQrConfirm() {
@@ -398,19 +334,23 @@ function QuickOrderModalInner({
             <FiCheckCircle className="text-rose text-4xl" />
           </div>
           <div>
-            <h2 className="font-heading text-xl text-brown">Almost there!</h2>
+            <h2 className="font-heading text-xl text-brown">Order received — pay the advance</h2>
             <p className="text-sm text-ink/70 mt-1">
-              Order #{qrPendingOrder.orderNumber} is saved — complete your ₹{qrPendingOrder.advanceAmount}{" "}
-              advance payment below to confirm it.
+              Order #{qrPendingOrder.orderNumber} is saved. Pay ₹{qrPendingOrder.advanceAmount} now; the remaining ₹
+              {Math.max(0, qrPendingOrder.total - qrPendingOrder.advanceAmount)} is paid on delivery.
             </p>
           </div>
-          <PaymentQrCard amount={qrPendingOrder.advanceAmount} />
+          <PaymentQrCard amount={qrPendingOrder.advanceAmount} orderNumber={qrPendingOrder.orderNumber} />
           <button
             onClick={handleQrConfirm}
             className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-rose text-white font-semibold py-3.5 hover:bg-brown transition-colors"
           >
-            <FiCheck /> I&apos;ve Paid — Confirm My Order
+            <FiCheck /> I&apos;ve Paid — Continue
           </button>
+          <p className="text-xs text-ink/50">
+            Our team will check your payment and confirm. Didn&apos;t pay yet? You can still pay later from this order&apos;s
+            confirmation page.
+          </p>
         </div>
       ) : (
         <div className="p-5 md:p-6 space-y-5">
@@ -546,15 +486,12 @@ function QuickOrderModalInner({
             )}
             {deliveryStatus === "failed" && (
               <p className="text-xs text-brown/70 mt-1">
-                Couldn&apos;t auto-calculate delivery for this address — we&apos;ll confirm the exact charge
-                by phone/WhatsApp before delivery.
+                Couldn&apos;t check the delivery charge right now — it will be added when your order is placed.
               </p>
             )}
             {deliveryStatus === "done" && delivery && (
               <p className="text-xs text-green-700 mt-1">
-                {delivery.distanceKm != null
-                  ? `~${delivery.distanceKm.toFixed(1)} km from our bakery — Delivery: ₹${delivery.charge}`
-                  : `Delivery: ₹${delivery.charge}`}
+                {delivery.location ? `Delivery to ${delivery.location}: ₹${delivery.charge}` : `Delivery: ₹${delivery.charge}`}
               </p>
             )}
           </div>
@@ -647,22 +584,59 @@ function QuickOrderModalInner({
                 <span>Total Amount</span>
                 <span>₹{total}</span>
               </div>
-              <div className="flex justify-between text-ink/70">
-                <span>Advance Payment</span>
-                <span className="font-semibold text-ink">₹{advanceAmount}</span>
+            </div>
+          )}
+
+          {!isCustomWeight && !isUnavailable && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-brown mb-2">How would you like to pay?</legend>
+              <label
+                className={`flex items-start gap-3 rounded-2xl border-2 p-3.5 cursor-pointer transition-colors ${
+                  payMode === "advance" ? "border-rose bg-rose/5" : "border-brown/15 bg-cream"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payMode"
+                  checked={payMode === "advance"}
+                  onChange={() => setPayMode("advance")}
+                  className="mt-1 accent-rose w-4 h-4"
+                />
+                <span className="flex-1">
+                  <span className="block font-semibold text-ink text-sm">
+                    Pay ₹{total != null ? Math.min(QUICK_ORDER_ADVANCE_AMOUNT, total) : QUICK_ORDER_ADVANCE_AMOUNT} advance now
+                  </span>
+                  <span className="flex items-center gap-1.5 text-xs text-ink/60 mt-0.5">
+                    UPI QR · <SiPhonepe /> PhonePe · <SiGooglepay size={18} /> GPay — rest on delivery
+                  </span>
+                </span>
+              </label>
+              <label
+                className={`flex items-start gap-3 rounded-2xl border-2 p-3.5 cursor-pointer transition-colors ${
+                  payMode === "later" ? "border-rose bg-rose/5" : "border-brown/15 bg-cream"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payMode"
+                  checked={payMode === "later"}
+                  onChange={() => setPayMode("later")}
+                  className="mt-1 accent-rose w-4 h-4"
+                />
+                <span className="flex-1">
+                  <span className="block font-semibold text-ink text-sm">Pay Later</span>
+                  <span className="block text-xs text-ink/60 mt-0.5">No advance — pay the full ₹{total ?? ""} on delivery</span>
+                </span>
+              </label>
+              <div className="flex justify-between text-sm px-1 pt-1">
+                <span className="text-ink/70">Pay now</span>
+                <span className="font-semibold">₹{advanceAmount}</span>
               </div>
-              <div className="flex justify-between font-bold text-brown pt-1 border-t border-brown/15 mt-1.5">
+              <div className="flex justify-between text-sm font-bold text-brown px-1">
                 <span>Remaining (on delivery)</span>
                 <span>₹{remaining}</span>
               </div>
-              <div className="flex items-center gap-2.5 text-brown/50 pt-2 text-lg">
-                <SiRazorpay title="Razorpay" />
-                <SiPhonepe title="PhonePe" />
-                <SiGooglepay title="Google Pay" />
-                <SiPaytm title="Paytm" />
-                <span className="text-[11px] text-ink/50 ml-0.5">UPI / Cards</span>
-              </div>
-            </div>
+            </fieldset>
           )}
 
           {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2">{error}</p>}
@@ -678,7 +652,7 @@ function QuickOrderModalInner({
                 Processing…
               </>
             ) : (
-              `Pay ₹${advanceAmount ?? QUICK_ORDER_ADVANCE_AMOUNT} & Place Order`
+              payMode === "later" ? "Confirm Order — Pay Later" : `Confirm Order & Pay ₹${advanceAmount ?? QUICK_ORDER_ADVANCE_AMOUNT}`
             )}
           </button>
 
