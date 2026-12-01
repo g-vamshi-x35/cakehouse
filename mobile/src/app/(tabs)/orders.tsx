@@ -117,8 +117,11 @@ export default function OrdersScreen() {
         }
         renderItem={({ item }) => (
           <Pressable
-            disabled={!isStaff}
-            onPress={() => router.push({ pathname: '/staff-order/[id]', params: { id: item.id } })}
+            onPress={() =>
+              isStaff
+                ? router.push({ pathname: '/staff-order/[id]', params: { id: item.id } })
+                : router.push({ pathname: '/order-placed/[id]', params: { id: item.id } })
+            }
             style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.num}>#{item.order_number}</Text>
