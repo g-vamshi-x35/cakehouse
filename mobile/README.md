@@ -10,7 +10,16 @@ as the website, so menu, prices, orders and staff accounts are shared.
   Dashboard → Delivery Charges). Customers choose **Pay ₹100 advance now** (UPI
   QR / "Open UPI app" button) or **Pay Later** (full amount on delivery).
   Payments are confirmed by staff, never automatically.
-- **Orders** — customers see their orders after logging in.
+- **Account** — first open: Welcome → mobile number → name → date of birth →
+  password → Thank you → menu. The app then remembers the login, so the next
+  open goes straight to the menu. Log out returns to the Login screen (mobile
+  number + password; staff and website customers can switch to email).
+- **Payment** — with the ₹100 advance, the order shows "Pay ₹100 to confirm"
+  and then "Waiting for payment verification"; the success screen appears only
+  after staff confirm the payment (the screen checks every 8 seconds). Pay
+  Later orders are confirmed straight away with the full total due on delivery.
+- **Orders** — customers see their orders and can reopen one to pay or check
+  its status.
 - **Dashboard** — owner / employee / delivery staff log in with their website
   accounts to see orders, confirm advance payments and update order status.
 

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { supabase } from './supabase';
 
 export type Role = 'customer' | 'owner' | 'employee' | 'delivery';
-export type Profile = { id: string; role: Role; full_name: string | null; phone: string | null };
+export type Profile = { id: string; role: Role; full_name: string | null; phone: string | null; birthday: string | null };
 
 type AuthState = {
   session: Session | null;
@@ -12,6 +12,9 @@ type AuthState = {
   isStaff: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** True between creating an account and tapping "Start ordering" on the Thank You step. */
+  welcomePending: boolean;
+  setWelcomePending: (v: boolean) => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -20,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [welcomePending, setWelcomePending] = useState(false);
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) {
@@ -28,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data } = await supabase
       .from('profiles')
-      .select('id, role, full_name, phone')
+      .select('id, role, full_name, phone, birthday')
       .eq('id', s.user.id)
       .maybeSingle();
     setProfile((data as Profile | null) ?? null);
@@ -57,6 +61,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut: async () => {
       await supabase.auth.signOut();
     },
+    welcomePending,
+    setWelcomePending,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

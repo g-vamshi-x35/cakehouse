@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
+
+/** Minimal handle for moving focus between fields. */
+export type FocusableInput = { focus: () => void };
 import {
   ActivityIndicator,
   Pressable,
@@ -61,11 +64,11 @@ export function Chip({ label, selected, onPress, sub }: { label: string; selecte
   );
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, ref, ...props }: TextInputProps & { label: string; ref?: Ref<FocusableInput | null> }) {
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="rgba(43,26,21,0.35)" accessibilityLabel={label} {...props} style={[styles.input, props.multiline && { minHeight: 76, textAlignVertical: 'top' }, props.style]} />
+      <TextInput ref={ref as never} placeholderTextColor="rgba(43,26,21,0.35)" accessibilityLabel={label} {...props} style={[styles.input, props.multiline && { minHeight: 76, textAlignVertical: 'top' }, props.style]} />
     </View>
   );
 }
