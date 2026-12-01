@@ -8,7 +8,7 @@ export default async function OwnerPremiumCakesPage() {
   const supabase = await createClient();
   const { data: cakes, error } = await supabase
     .from("premium_cakes")
-    .select("id, slug, name, images, price, price_label, is_active")
+    .select("id, slug, name, images, price, price_label, is_active, is_available")
     .order("sort_order");
 
   const priced = (cakes ?? []).filter((c) => c.price != null).length;
@@ -17,7 +17,7 @@ export default async function OwnerPremiumCakesPage() {
     <div>
       <AdminPageHeader
         title="Premium Cakes"
-        description={`Set the price shown on the Premium Cakes page. Leave it empty to show “Price on request”. ${priced} of ${cakes?.length ?? 0} priced.`}
+        description={`Set prices and availability. Untick “Available to order” to show a cake as “Currently Unavailable”. ${priced} of ${cakes?.length ?? 0} priced, ${(cakes ?? []).filter((c) => c.is_available).length} available.`}
         action={
           <Link
             href="/premium-cakes"
@@ -41,7 +41,7 @@ export default async function OwnerPremiumCakesPage() {
             <div className="lg:w-72 shrink-0">
               <ProductCell name={c.name} sku={`${c.images.length} photo${c.images.length === 1 ? "" : "s"}`} imageUrl={c.images[0] ?? null} />
             </div>
-            <PremiumPriceForm id={c.id} price={c.price == null ? null : Number(c.price)} priceLabel={c.price_label} isActive={c.is_active} />
+            <PremiumPriceForm id={c.id} price={c.price == null ? null : Number(c.price)} priceLabel={c.price_label} isActive={c.is_active} isAvailable={c.is_available} />
           </div>
         ))}
       </div>

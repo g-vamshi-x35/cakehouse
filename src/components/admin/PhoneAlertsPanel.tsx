@@ -54,7 +54,7 @@ export default function PhoneAlertsPanel({
       </div>
 
       <div className="bg-cream rounded-2xl p-6 space-y-3">
-        <h2 className="font-heading text-xl text-brown">2. Set up phone 8087481245 and the shop tablet</h2>
+        <h2 className="font-heading text-xl text-brown">2. Set up the owner phone (8087481245), staff phone (7750018408) and the shop tablet</h2>
         <ol className="list-decimal pl-5 space-y-2 text-sm text-ink/80">
           <li>
             Install <strong>ntfy</strong> from the Play Store (Android) or App Store (iPhone/iPad). It&apos;s free, no account needed.

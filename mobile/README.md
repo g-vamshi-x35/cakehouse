@@ -4,9 +4,12 @@ Expo (React Native) app for Cake House. It uses the **same Supabase database**
 as the website, so menu, prices, orders and staff accounts are shared.
 
 - **Menu** — browse cakes, customized cakes, pizza and snacks with photos.
-- **Order** — choose size, flavour, quantity, cake message, delivery date/time;
-  the price is calculated by the database (same as the website). Pay the ₹100
-  advance by UPI and send the order number on WhatsApp.
+- **Order** — four simple steps (cake → your details → date/time → payment)
+  with the total always visible at the bottom. Prices and delivery charges are
+  calculated by the database (the owner edits delivery charges on the website:
+  Dashboard → Delivery Charges). Customers choose **Pay ₹100 advance now** (UPI
+  QR / "Open UPI app" button) or **Pay Later** (full amount on delivery).
+  Payments are confirmed by staff, never automatically.
 - **Orders** — customers see their orders after logging in.
 - **Dashboard** — owner / employee / delivery staff log in with their website
   accounts to see orders, confirm advance payments and update order status.

@@ -20,6 +20,7 @@ import {
   FiBell,
   FiStar,
   FiSmartphone,
+  FiTruck,
 } from "react-icons/fi";
 import { requireRole } from "@/lib/auth/guards";
 import { signOutAction } from "@/lib/auth/actions";
@@ -42,6 +43,7 @@ const NAV = [
   { href: "/dashboard/owner/messages", label: "Messages", icon: FiMail },
   { href: "/dashboard/owner/notifications", label: "Notifications", icon: FiBell },
   { href: "/dashboard/owner/alerts", label: "Phone Alerts", icon: FiSmartphone },
+  { href: "/dashboard/owner/delivery", label: "Delivery Charges", icon: FiTruck },
   { href: "/dashboard/owner/settings", label: "Settings", icon: FiSettings },
   { href: "/dashboard/owner/activity", label: "Activity Log", icon: FiActivity },
 ];
@@ -89,7 +91,7 @@ export default async function OwnerDashboardLayout({ children }: { children: Rea
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-5 md:p-8">
+      <main className="flex-1 min-w-0 p-5 md:p-8 pb-28 md:pb-28">
         <MobileDashboardNav items={NAV} title="Owner Dashboard" />
         <OrderAlerts role="owner" />
         {children}

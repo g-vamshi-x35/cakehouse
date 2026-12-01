@@ -81,16 +81,17 @@ export async function fetchProducts(includeHidden = false): Promise<Product[]> {
   if (!includeHidden) q = q.eq('is_active', true);
   const { data, error } = await q;
   if (error) throw error;
-  const order = CATEGORIES.map((c) => c.slug);
-  // Cakes first, then customized cakes, pizza, snacks (name order within each).
+  // Same order as the website menu: all cakes, then pizza, then samosa, then everything else.
   return (data as unknown as Row[])
     .map(mapRow)
-    .sort((a, b) => rank(a.categorySlug) - rank(b.categorySlug) || a.name.localeCompare(b.name));
+    .sort((a, b) => menuRank(a) - menuRank(b) || a.name.localeCompare(b.name));
+}
 
-  function rank(slug: string) {
-    const i = order.indexOf(slug);
-    return i === -1 ? order.length : i; // unknown categories go last
-  }
+export function menuRank(p: Product): number {
+  if (p.isCake || /cakes?\b/i.test(p.name)) return 0;
+  if (p.categorySlug === 'pizza') return 1;
+  if (/samosa/i.test(p.slug) || /samosa/i.test(p.name)) return 2;
+  return 3;
 }
 
 export async function fetchProduct(id: string): Promise<Product | null> {

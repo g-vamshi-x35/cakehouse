@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import MenuBrowser from "@/components/sections/MenuBrowser";
 import PageHero from "@/components/ui/PageHero";
 import { getAllProducts } from "@/lib/data/products";
+import { getPremiumCakes } from "@/lib/data/premium";
 
 export const metadata: Metadata = {
   title: "Menu | Cake House",
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<{ tag?: string }> };
 
 export default async function MenuPage({ searchParams }: Props) {
-  const products = await getAllProducts();
+  const [products, premiumCakes] = await Promise.all([getAllProducts(), getPremiumCakes()]);
   const { tag } = await searchParams;
 
   return (
@@ -22,7 +23,7 @@ export default async function MenuPage({ searchParams }: Props) {
         title="Crafted Fresh, Every Single Day"
         subtitle="From classic flavours to fully customized theme cakes and quick snacks — everything is made fresh in-house."
       />
-      <MenuBrowser products={products} initialTag={tag ?? null} />
+      <MenuBrowser products={products} premiumCakes={premiumCakes} initialTag={tag ?? null} />
     </>
   );
 }

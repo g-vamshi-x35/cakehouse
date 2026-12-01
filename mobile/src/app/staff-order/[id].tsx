@@ -4,7 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Centered, Chip, Row, SectionTitle, StatusBadge } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { callPhone, openWhatsApp } from '@/lib/business';
-import { formatDate, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL, STATUS_STEPS, type OrderStatus, type PaymentStatus } from '@/lib/orders';
+import { formatDate, ORDER_STATUS_LABEL, paymentLabel, STATUS_STEPS, type OrderStatus, type PaymentMethod, type PaymentStatus } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 
@@ -25,6 +25,7 @@ type Order = {
   advance_amount: number;
   order_status: OrderStatus;
   payment_status: PaymentStatus;
+  payment_method: PaymentMethod;
   cash_collected: boolean;
 };
 type Item = { product_name: string; weight_label: string | null; flavour: string | null; custom_message: string | null; quantity: number; line_total: number };
@@ -72,7 +73,18 @@ export default function StaffOrderScreen() {
   if (loading) return <Centered><Text style={styles.muted}>Loading…</Text></Centered>;
   if (!order || !role) return <Centered><Text style={styles.muted}>Order not found.</Text></Centered>;
 
-  const canConfirmAdvance = role !== 'delivery' && (order.payment_status === 'advance_pending' || order.payment_status === 'unpaid');
+  // A Pay Later order has no advance to confirm (method 'cod', advance ₹0).
+  const canConfirmAdvance =
+    role !== 'delivery' &&
+    order.payment_method !== 'cod' &&
+    Number(order.advance_amount) > 0 &&
+    (order.payment_status === 'advance_pending' || order.payment_status === 'unpaid');
+  const canMarkPaid = role !== 'delivery' && ['unpaid', 'advance_pending', 'advance_paid'].includes(order.payment_status);
+  const confirmThen = (title: string, run: () => void) =>
+    Alert.alert(title, undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Yes', onPress: run },
+    ]);
 
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
@@ -113,8 +125,9 @@ export default function StaffOrderScreen() {
         {Number(order.discount) > 0 ? <Row label="Discount" value={`−₹${order.discount}`} /> : null}
         <Row label="Delivery" value={`₹${order.delivery_charge}`} />
         <Row label="Total" value={`₹${order.total}`} strong />
-        <Row label="Advance" value={`₹${order.advance_amount}`} />
-        <Row label="Payment" value={PAYMENT_STATUS_LABEL[order.payment_status]} />
+        <Row label={order.payment_method === 'cod' ? 'Pay Later' : 'Advance (UPI)'} value={`₹${order.advance_amount}`} />
+        <Row label="Collect on delivery" value={`₹${Math.max(0, Number(order.total) - (order.payment_status === 'advance_paid' ? Number(order.advance_amount) : order.payment_status === 'paid_full' ? Number(order.total) : 0))}`} />
+        <Row label="Payment" value={paymentLabel(order.payment_status, order.payment_method)} />
       </Card>
 
       {canConfirmAdvance && (
@@ -122,9 +135,26 @@ export default function StaffOrderScreen() {
           title={`Confirm ₹${order.advance_amount} advance received`}
           loading={busy}
           onPress={() =>
-            update(
-              { payment_status: 'advance_paid', order_status: order.order_status === 'pending' ? 'confirmed' : order.order_status },
-              { title: `Payment confirmed for #${order.order_number}`, body: `We've confirmed your advance payment of ₹${order.advance_amount}. Thank you!` }
+            confirmThen(`Did you receive ₹${order.advance_amount} in your UPI app?`, () =>
+              update(
+                { payment_status: 'advance_paid', order_status: order.order_status === 'pending' ? 'confirmed' : order.order_status },
+                { title: `Payment confirmed for #${order.order_number}`, body: `We've confirmed your advance payment of ₹${order.advance_amount}. Thank you!` }
+              )
+            )
+          }
+        />
+      )}
+      {canMarkPaid && (
+        <Button
+          title="Mark fully paid"
+          variant="outline"
+          loading={busy}
+          onPress={() =>
+            confirmThen('Mark this order as fully paid?', () =>
+              update(
+                { payment_status: 'paid_full' },
+                { title: `Payment received for #${order.order_number}`, body: `Thank you! Your order of ₹${order.total} is fully paid.` }
+              )
             )
           }
         />

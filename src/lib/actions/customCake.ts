@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
-import { cleanText, isHm, isOwnUploadUrl, isValidPhone, isYmd } from "@/lib/security/validate";
+import { cleanText, isHm, isValidPhone, isYmd } from "@/lib/security/validate";
 
 export type CustomCakeActionState = { error?: string; success?: boolean } | null;
 
@@ -26,7 +26,16 @@ export async function submitCustomCakeRequestAction(
   const flavour = cleanText(formData.get("flavour"), 60);
   const creamType = cleanText(formData.get("creamType"), 60);
   const theme = cleanText(formData.get("theme"), 120);
-  const inspirationImageUrl = cleanText(formData.get("inspirationImageUrl"), 500);
+  if (formData.get("photoPathsUploading")) {
+    return { error: "Please wait for your photos to finish uploading." };
+  }
+  let photoPaths: string[] = [];
+  try {
+    const parsed = JSON.parse(String(formData.get("photoPaths") || "[]"));
+    if (Array.isArray(parsed)) photoPaths = parsed.map(String);
+  } catch {
+    photoPaths = [];
+  }
   const instructions = cleanText(formData.get("instructions"), 1000);
   const eventDate = cleanText(formData.get("eventDate"), 10);
   const eventTime = cleanText(formData.get("eventTime"), 8);
@@ -35,8 +44,8 @@ export async function submitCustomCakeRequestAction(
     return { error: "Please share your name and phone number." };
   }
   if (!isValidPhone(customerPhone)) return { error: "Please enter a valid 10-digit phone number." };
-  if (inspirationImageUrl && !isOwnUploadUrl(inspirationImageUrl)) {
-    return { error: "Please upload the photo again." };
+  if (photoPaths.length > 6 || photoPaths.some((p) => !/^requests\/[A-Za-z0-9._-]+$/.test(p))) {
+    return { error: "Please add your photos again." };
   }
   if (eventDate && !isYmd(eventDate)) return { error: "Please choose a valid date." };
   if (!(await allow("customCake"))) return { error: RATE_LIMIT_MESSAGE };
@@ -56,7 +65,7 @@ export async function submitCustomCakeRequestAction(
     flavour: flavour || null,
     cream_type: creamType || null,
     theme: theme || null,
-    inspiration_image_url: inspirationImageUrl || null,
+    photo_paths: photoPaths,
     instructions: instructions || null,
     event_date: eventDate || null,
     event_time: isHm(eventTime) ? eventTime : null,
@@ -64,7 +73,9 @@ export async function submitCustomCakeRequestAction(
 
   if (error) {
     console.error("custom cake request failed:", error.message);
-    return { error: /^Too many/.test(error.message) ? error.message : "Could not send your request. Please try again or WhatsApp us." };
+    return {
+      error: /^(Too many|Please)/.test(error.message) ? error.message : "Could not send your request. Please try again or WhatsApp us.",
+    };
   }
   return { success: true };
 }

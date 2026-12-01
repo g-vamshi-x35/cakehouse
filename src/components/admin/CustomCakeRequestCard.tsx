@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import InspirationPhoto from "./InspirationPhoto";
+import CakePhotoGallery from "./CakePhotoGallery";
 import { FaWhatsapp } from "react-icons/fa";
 import { quoteCustomCakeAction, updateCustomCakeStatusAction, type ActionState } from "@/lib/actions/admin";
 import { inputClasses } from "@/components/admin/AdminUI";
@@ -19,6 +19,7 @@ type Request = {
   cream_type: string | null;
   theme: string | null;
   inspiration_image_url: string | null;
+  photos?: (string | null)[];
   instructions: string | null;
   event_date: string | null;
   event_time?: string | null;
@@ -51,8 +52,12 @@ export default function CustomCakeRequestCard({ request }: { request: Request })
 
   return (
     <div className="bg-cream rounded-2xl p-6 grid grid-cols-1 md:grid-cols-[auto_1fr_auto] gap-5">
-      {request.inspiration_image_url && (
-        <InspirationPhoto url={request.inspiration_image_url} phone={request.customer_phone} />
+      {(request.photos?.length ?? 0) > 0 ? (
+        <CakePhotoGallery photos={request.photos ?? []} phone={request.customer_phone} />
+      ) : (
+        <div className="hidden md:flex w-40 aspect-square rounded-xl bg-cream-light items-center justify-center text-[11px] text-ink/40 text-center p-2">
+          No photo sent
+        </div>
       )}
 
       <div className="text-sm space-y-1">

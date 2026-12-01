@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { submitCustomCakeRequestAction, type CustomCakeActionState } from "@/lib/actions/customCake";
-import ImageUploadField from "@/components/ui/ImageUploadField";
+import CakePhotosField from "@/components/ui/CakePhotosField";
 import { buildWhatsAppLink } from "@/lib/whatsapp";
 import { business } from "@/data/business";
 
@@ -105,7 +105,7 @@ export default function CustomCakeForm() {
         <input name="theme" placeholder='e.g. "Superheroes", "Unicorn Garden"' className={inputClasses} />
       </div>
 
-      <ImageUploadField name="inspirationImageUrl" label="Inspiration Photo (optional)" />
+      <CakePhotosField name="photoPaths" label="Reference photos (optional)" />
 
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">Special Instructions</label>

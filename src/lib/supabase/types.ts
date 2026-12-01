@@ -312,9 +312,18 @@ export interface Database {
           body: string | null;
           type: string;
           is_read: boolean;
+          entity_id: string | null;
           created_at: string;
         },
-        { id?: string; user_id: string; title: string; body?: string | null; type?: string; is_read?: boolean }
+        {
+          id?: string;
+          user_id: string;
+          title: string;
+          body?: string | null;
+          type?: string;
+          is_read?: boolean;
+          entity_id?: string | null;
+        }
       >;
       custom_cake_requests: TableDef<
         {
@@ -329,6 +338,7 @@ export interface Database {
           cream_type: string | null;
           theme: string | null;
           inspiration_image_url: string | null;
+          photo_paths: string[];
           instructions: string | null;
           event_date: string | null;
           event_time: string | null;
@@ -350,6 +360,7 @@ export interface Database {
           cream_type?: string | null;
           theme?: string | null;
           inspiration_image_url?: string | null;
+          photo_paths?: string[];
           instructions?: string | null;
           event_date?: string | null;
           event_time?: string | null;
@@ -436,6 +447,7 @@ export interface Database {
           price: number | null;
           price_label: string | null;
           is_active: boolean;
+          is_available: boolean;
           sort_order: number;
           updated_at: string;
         },
@@ -447,9 +459,35 @@ export interface Database {
           price?: number | null;
           price_label?: string | null;
           is_active?: boolean;
+          is_available?: boolean;
           sort_order?: number;
           updated_at?: string;
         }
+      >;
+      delivery_locations: TableDef<
+        {
+          id: string;
+          name: string;
+          aliases: string[];
+          charge: number;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          name: string;
+          aliases?: string[];
+          charge: number;
+          is_active?: boolean;
+          sort_order?: number;
+          updated_at?: string;
+        }
+      >;
+      delivery_settings: TableDef<
+        { id: number; default_charge: number; updated_at: string },
+        { id?: number; default_charge?: number; updated_at?: string }
       >;
     };
     Views: Record<string, never>;
@@ -479,6 +517,10 @@ export interface Database {
           p_lng: number | null;
         };
         Returns: { order_id: string; order_number: string; total: number; advance_amount: number }[];
+      };
+      get_delivery_quote: {
+        Args: { p_address: string };
+        Returns: { charge: number; location: string | null };
       };
       owner_send_test_alert: {
         Args: Record<string, never>;

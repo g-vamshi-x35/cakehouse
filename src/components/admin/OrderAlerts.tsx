@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 const POLL_MS = 15_000;
 const RING_EVERY_MS = 6_000;
 const STORAGE_KEY = "cakehouse-order-alerts";
+// Only alerts from the last 12 hours ring; older unseen ones stay on the Notifications page.
+const LOOKBACK_MS = 12 * 60 * 60 * 1000;
 
 type Alert = { id: string; kind: "order" | "custom"; title: string; detail: string; href: string; at: string };
 
@@ -65,7 +67,6 @@ export default function OrderAlerts({ role }: { role: "owner" | "employee" }) {
   const enabled = useSyncExternalStore(subscribe, readEnabled, () => false);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [soundBlocked, setSoundBlocked] = useState(false);
-  const lastSeenRef = useRef<string>(new Date().toISOString());
   const audioRef = useRef<AudioContext | null>(null);
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
   const base = `/dashboard/${role}`;
@@ -128,77 +129,66 @@ export default function OrderAlerts({ role }: { role: "owner" | "employee" }) {
     };
   }, [enabled]);
 
-  // Poll for new orders and custom cake requests.
-  useEffect(() => {
+  // Unseen order / custom-cake alerts for THIS staff member come from their
+  // notifications in the database (created by the order triggers). "Seen" is
+  // saved there too, so an alert never rings twice and stops on every device.
+  const notifiedRef = useRef<Set<string>>(new Set());
+  const check = useCallback(async () => {
     const supabase = createClient();
-    let stopped = false;
+    const since = new Date(Date.now() - LOOKBACK_MS).toISOString();
+    const { data } = await supabase
+      .from("notifications")
+      .select("id, title, body, type, entity_id, created_at")
+      .eq("is_read", false)
+      .in("type", ["order", "custom_cake"])
+      .gt("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!data) return;
 
-    const check = async () => {
-      const since = lastSeenRef.current;
-      const [{ data: orders }, { data: cakes }] = await Promise.all([
-        supabase
-          .from("orders")
-          .select("id, order_number, customer_name, total, created_at")
-          .gt("created_at", since)
-          .order("created_at", { ascending: true })
-          .limit(20),
-        supabase
-          .from("custom_cake_requests")
-          .select("id, customer_name, customer_phone, created_at")
-          .gt("created_at", since)
-          .order("created_at", { ascending: true })
-          .limit(20),
-      ]);
-      if (stopped) return;
+    const next: Alert[] = data.map((n) => ({
+      id: n.id,
+      kind: n.type === "order" ? ("order" as const) : ("custom" as const),
+      title: n.title,
+      detail: n.body ?? "",
+      href: n.type === "order" && n.entity_id ? `${base}/orders/${n.entity_id}` : n.type === "order" ? `${base}/orders` : `${base}/custom-cakes`,
+      at: n.created_at,
+    }));
+    setAlerts(next);
 
-      const fresh: Alert[] = [
-        ...(orders ?? []).map((o) => ({
-          id: o.id,
-          kind: "order" as const,
-          title: `New order #${o.order_number}`,
-          detail: `${o.customer_name} · ₹${o.total}`,
-          href: `${base}/orders/${o.id}`,
-          at: o.created_at,
-        })),
-        ...(cakes ?? []).map((c) => ({
-          id: c.id,
-          kind: "custom" as const,
-          title: "New custom cake request",
-          detail: `${c.customer_name} · ${c.customer_phone}`,
-          href: `${base}/custom-cakes`,
-          at: c.created_at,
-        })),
-      ];
-      if (fresh.length === 0) return;
+    const fresh = next.filter((a) => !notifiedRef.current.has(a.id));
+    fresh.forEach((a) => notifiedRef.current.add(a.id));
+    if (fresh.length && readEnabled() && "Notification" in window && Notification.permission === "granted") {
+      const first = fresh[0];
+      const body = fresh.length > 1 ? `${first.detail} (+${fresh.length - 1} more)` : first.detail;
+      const opts = { body, tag: `cakehouse-${first.id}`, data: { url: first.href }, requireInteraction: true } as NotificationOptions;
+      navigator.serviceWorker?.ready
+        .then((reg) => reg.showNotification(first.title, opts))
+        .catch(() => {
+          try {
+            new Notification(first.title, opts);
+          } catch {}
+        });
+    }
+  }, [base]);
 
-      lastSeenRef.current = fresh.reduce((max, a) => (a.at > max ? a.at : max), since);
-      setAlerts((prev) => [...fresh, ...prev].slice(0, 10));
+  const markSeen = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    setAlerts((prev) => prev.filter((a) => !ids.includes(a.id)));
+    await createClient().from("notifications").update({ is_read: true }).in("id", ids);
+  }, []);
 
-      if (readEnabled()) {
-        const first = fresh[0];
-        const body = fresh.length > 1 ? `${first.detail} (+${fresh.length - 1} more)` : first.detail;
-        if ("Notification" in window && Notification.permission === "granted") {
-          const opts = { body, tag: "cakehouse-new-order", data: { url: first.href }, requireInteraction: true } as NotificationOptions;
-          navigator.serviceWorker?.ready
-            .then((reg) => reg.showNotification(first.title, opts))
-            .catch(() => {
-              try {
-                new Notification(first.title, opts);
-              } catch {}
-            });
-        }
-      }
-    };
-
+  useEffect(() => {
+    const first = setTimeout(check, 0);
     const timer = setInterval(check, POLL_MS);
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      stopped = true;
+      clearTimeout(first);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [base]);
+  }, [check]);
 
   // Keep ringing (and flag the browser tab) until someone taps "Seen".
   useEffect(() => {
@@ -238,7 +228,7 @@ export default function OrderAlerts({ role }: { role: "owner" | "employee" }) {
             </p>
             <button
               type="button"
-              onClick={() => setAlerts([])}
+              onClick={() => markSeen(alerts.map((a) => a.id))}
               className="rounded-full bg-rose text-white text-sm font-bold px-4 py-1.5 hover:bg-cream hover:text-brown transition-colors"
             >
               Seen
@@ -253,7 +243,7 @@ export default function OrderAlerts({ role }: { role: "owner" | "employee" }) {
                 </div>
                 <Link
                   href={a.href}
-                  onClick={() => setAlerts((prev) => prev.filter((x) => x.id !== a.id))}
+                  onClick={() => markSeen([a.id])}
                   className="shrink-0 text-xs font-bold text-rose hover:text-cream"
                 >
                   View →
@@ -274,6 +264,11 @@ export default function OrderAlerts({ role }: { role: "owner" | "employee" }) {
             title="Order alerts are on: the bell rings for new orders. Tap to turn off."
           >
             <FiBell /> Order alerts on
+            {alerts.length > 0 && (
+              <span className="ml-1 min-w-5 h-5 px-1.5 rounded-full bg-rose text-white text-[11px] leading-5 text-center">
+                {alerts.length}
+              </span>
+            )}
           </button>
         ) : (
           <button

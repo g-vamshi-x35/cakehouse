@@ -44,7 +44,11 @@ export default function SignatureCakes({ cakes }: { cakes: PremiumCakeItem[] }) 
                     <div className="absolute inset-0 bg-gradient-to-t from-espresso/80 via-transparent to-transparent" />
                     <div className="absolute bottom-0 p-4">
                       <h3 className="font-heading text-lg text-cream leading-snug">{cake.name}</h3>
-                      {price && <p className="text-gold text-sm font-semibold mt-0.5">{price}</p>}
+                      {cake.isAvailable ? (
+                        price && <p className="text-gold text-sm font-semibold mt-0.5">{price}</p>
+                      ) : (
+                        <p className="text-cream/80 text-xs font-semibold mt-0.5">Currently Unavailable</p>
+                      )}
                     </div>
                   </div>
                 </Link>

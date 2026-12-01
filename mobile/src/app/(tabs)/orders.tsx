@@ -4,7 +4,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Centered, Chip, StatusBadge } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { formatDate, PAYMENT_STATUS_LABEL, type OrderStatus, type PaymentStatus } from '@/lib/orders';
+import { formatDate, paymentLabel, type OrderStatus, type PaymentMethod, type PaymentStatus } from '@/lib/orders';
 import { supabase } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 
@@ -15,6 +15,7 @@ type OrderRow = {
   total: number;
   order_status: OrderStatus;
   payment_status: PaymentStatus;
+  payment_method?: PaymentMethod;
   event_date: string | null;
   event_time: string | null;
   created_at: string;
@@ -42,7 +43,7 @@ export default function OrdersScreen() {
     }
     let q = supabase
       .from('orders')
-      .select('id, order_number, customer_name, total, order_status, payment_status, event_date, event_time, created_at')
+      .select('id, order_number, customer_name, total, order_status, payment_status, payment_method, event_date, event_time, created_at')
       .order('created_at', { ascending: false })
       .limit(200);
     // Row Level Security already limits this: customers get their own
@@ -125,7 +126,7 @@ export default function OrdersScreen() {
                 {isStaff ? item.customer_name : formatDate(item.created_at)}
                 {item.event_date ? ` · for ${formatDate(item.event_date)}${item.event_time ? ` ${item.event_time.slice(0, 5)}` : ''}` : ''}
               </Text>
-              <Text style={styles.small}>{PAYMENT_STATUS_LABEL[item.payment_status]}</Text>
+              <Text style={styles.small}>{paymentLabel(item.payment_status, item.payment_method)}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 6 }}>
               <Text style={styles.total}>₹{item.total}</Text>

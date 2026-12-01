@@ -59,7 +59,7 @@ export default async function EmployeeDashboardLayout({ children }: { children: 
         </div>
       </aside>
 
-      <main className="flex-1 min-w-0 p-5 md:p-8">
+      <main className="flex-1 min-w-0 p-5 md:p-8 pb-28 md:pb-28">
         <MobileDashboardNav items={NAV} title="Employee Dashboard" />
         <OrderAlerts role="employee" />
         {children}
