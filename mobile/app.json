@@ -32,7 +32,16 @@
         }
       ],
       "expo-sqlite",
-      "expo-image"
+      "expo-image",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cake House uses your photos so you can share a reference picture for your custom cake.",
+          "cameraPermission": "Cake House uses the camera so you can take a reference picture for your custom cake.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

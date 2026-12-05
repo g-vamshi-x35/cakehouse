@@ -15,7 +15,7 @@ import { C } from '@/lib/theme';
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', employee: 'Employee', delivery: 'Delivery', customer: 'Customer' };
 
 export default function AccountScreen() {
-  const { session, profile, signOut } = useAuth();
+  const { session, profile, signOut, isStaff } = useAuth();
 
   const [deletionSent, setDeletionSent] = useState(false);
 
@@ -70,6 +70,7 @@ export default function AccountScreen() {
               {!isPhoneLoginEmail(session.user.email) && session.user.email ? <Row label="Email" value={session.user.email} /> : null}
               {profile?.birthday ? <Row label="Birthday" value={formatDate(profile.birthday)} /> : null}
               <Row label="Account" value={ROLE_LABEL[profile?.role ?? 'customer']} />
+              <Button title={isStaff ? 'Open dashboard' : 'My orders'} onPress={() => router.push('/orders')} />
               <Button title="Log out" variant="outline" onPress={confirmLogout} />
               {profile?.role === 'customer' && (
                 <Button title={deletionSent ? 'Deletion requested ✓' : 'Delete my account'} variant="danger" disabled={deletionSent} onPress={confirmDelete} />
