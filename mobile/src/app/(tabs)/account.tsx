@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,12 +9,38 @@ import { formatDate } from '@/lib/orders';
 import { useAuth } from '@/lib/auth';
 import { business, callPhone, openWhatsApp } from '@/lib/business';
 import { LOGO } from '@/lib/images';
+import { supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 
 const ROLE_LABEL: Record<string, string> = { owner: 'Owner', employee: 'Employee', delivery: 'Delivery', customer: 'Customer' };
 
 export default function AccountScreen() {
   const { session, profile, signOut } = useAuth();
+
+  const [deletionSent, setDeletionSent] = useState(false);
+
+  async function requestDeletion() {
+    const { error } = await supabase.rpc('request_my_account_deletion', { p_source: 'app' });
+    if (error) {
+      const msg = /^(Staff|Please)/.test(error.message) ? error.message : 'Could not send the request. Please check your internet and try again.';
+      if (Platform.OS === 'web') globalThis.alert?.(msg);
+      else Alert.alert('Not sent', msg);
+      return;
+    }
+    setDeletionSent(true);
+  }
+
+  function confirmDelete() {
+    const text = 'Your account, saved details and custom cake photos will be permanently deleted within 7 days. This cannot be undone.';
+    if (Platform.OS === 'web') {
+      if (globalThis.confirm?.(`Delete your account?\n\n${text}`)) requestDeletion();
+      return;
+    }
+    Alert.alert('Delete your account?', text, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: requestDeletion },
+    ]);
+  }
 
   function confirmLogout() {
     const run = () => {
@@ -44,6 +71,15 @@ export default function AccountScreen() {
               {profile?.birthday ? <Row label="Birthday" value={formatDate(profile.birthday)} /> : null}
               <Row label="Account" value={ROLE_LABEL[profile?.role ?? 'customer']} />
               <Button title="Log out" variant="outline" onPress={confirmLogout} />
+              {profile?.role === 'customer' && (
+                <Button title={deletionSent ? 'Deletion requested ✓' : 'Delete my account'} variant="danger" disabled={deletionSent} onPress={confirmDelete} />
+              )}
+              {deletionSent ? (
+                <Text style={styles.small}>
+                  We will delete your account and personal data within 7 days. Order records are kept for accounts, without your
+                  name, phone or address.
+                </Text>
+              ) : null}
             </Card>
           )}
 
