@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { FaStar, FaRegStar } from "react-icons/fa";
 import { submitReviewAction, type ReviewActionState } from "@/lib/actions/reviews";
 
@@ -22,6 +23,18 @@ export default function ReviewForm({
   );
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
+
+  // Only logged-in customers can post reviews (blocks spam; matches the database rules).
+  if (!isLoggedIn) {
+    return (
+      <div className="bg-cream rounded-2xl p-5 text-sm text-ink/70">
+        <Link href={`/login?next=${encodeURIComponent(`/menu/${productSlug}`)}`} className="font-semibold text-rose hover:text-brown">
+          Log in
+        </Link>{" "}
+        to write a review.
+      </div>
+    );
+  }
 
   if (state?.success) {
     return (
@@ -56,10 +69,6 @@ export default function ReviewForm({
           );
         })}
       </div>
-
-      {!isLoggedIn && (
-        <input name="guestName" placeholder="Your Name" required className={inputClasses.replace("resize-none", "")} />
-      )}
 
       <textarea
         name="comment"
