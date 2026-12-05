@@ -20,7 +20,6 @@ export async function submitReviewAction(
   const productSlug = cleanText(formData.get("productSlug"), 120).replace(/[^a-z0-9-]/gi, "");
   const rating = Math.floor(Number(formData.get("rating") || 0));
   const comment = cleanText(formData.get("comment"), 1000);
-  const guestName = cleanText(formData.get("guestName"), 80);
 
   if (!(await allow("review"))) return { error: RATE_LIMIT_MESSAGE };
   if (!productId || !(rating >= 1 && rating <= 5)) {
@@ -32,8 +31,8 @@ export async function submitReviewAction(
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && !guestName) {
-    return { error: "Please enter your name." };
+  if (!user) {
+    return { error: "Please log in to write a review." };
   }
 
   let isVerified = false;
@@ -49,8 +48,7 @@ export async function submitReviewAction(
 
   const { error } = await supabase.from("reviews").insert({
     product_id: productId,
-    customer_id: user?.id ?? null,
-    guest_name: user ? null : guestName,
+    customer_id: user.id,
     rating,
     comment: comment || null,
     is_verified: isVerified,
