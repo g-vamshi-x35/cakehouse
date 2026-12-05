@@ -59,6 +59,7 @@ export const RATE_LIMITS = {
   geocode: { limit: 60, windowMs: 10 * 60_000 },
   payment: { limit: 20, windowMs: 10 * 60_000 },
   review: { limit: 10, windowMs: 60 * 60_000 },
+  accountDeletion: { limit: 5, windowMs: 60 * 60_000 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

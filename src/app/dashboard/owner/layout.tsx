@@ -21,6 +21,7 @@ import {
   FiStar,
   FiSmartphone,
   FiTruck,
+  FiUserX,
 } from "react-icons/fi";
 import { requireRole } from "@/lib/auth/guards";
 import { signOutAction } from "@/lib/auth/actions";
@@ -44,6 +45,7 @@ const NAV = [
   { href: "/dashboard/owner/notifications", label: "Notifications", icon: FiBell },
   { href: "/dashboard/owner/alerts", label: "Phone Alerts", icon: FiSmartphone },
   { href: "/dashboard/owner/delivery", label: "Delivery Charges", icon: FiTruck },
+  { href: "/dashboard/owner/account-deletions", label: "Account Deletions", icon: FiUserX },
   { href: "/dashboard/owner/settings", label: "Settings", icon: FiSettings },
   { href: "/dashboard/owner/activity", label: "Activity Log", icon: FiActivity },
 ];

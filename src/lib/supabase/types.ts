@@ -518,6 +518,35 @@ export interface Database {
         };
         Returns: { order_id: string; order_number: string; total: number; advance_amount: number }[];
       };
+      submit_account_deletion_request: { Args: { p_email: string }; Returns: string };
+      request_my_account_deletion: { Args: { p_source?: string }; Returns: string };
+      owner_account_deletion_requests: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          email: string;
+          source: string;
+          status: "pending_verification" | "verified" | "completed" | "rejected";
+          requested_at: string;
+          verified_at: string | null;
+          processed_at: string | null;
+          owner_notes: string | null;
+          summary: Record<string, unknown> | null;
+          verification_sent_at: string | null;
+          account_found: boolean;
+          account_role: string | null;
+          customer_name: string | null;
+          customer_phone: string | null;
+          active_orders: number;
+          total_orders: number;
+        }[];
+      };
+      owner_account_deletion_photo_paths: { Args: { p_request_id: string }; Returns: string[] };
+      owner_process_account_deletion: { Args: { p_request_id: string; p_identity_confirmed?: boolean }; Returns: Record<string, unknown> };
+      owner_reject_account_deletion: { Args: { p_request_id: string; p_note: string }; Returns: void };
+      set_account_deletion_token: { Args: { p_request_id: string; p_token_hash: string }; Returns: boolean };
+      verify_account_deletion_token: { Args: { p_token_hash: string }; Returns: string };
+      customer_account_exists: { Args: { p_email: string }; Returns: boolean };
       get_delivery_quote: {
         Args: { p_address: string };
         Returns: { charge: number; location: string | null };
