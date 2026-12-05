@@ -3,7 +3,13 @@
 Expo (React Native) app for Cake House. It uses the **same Supabase database**
 as the website, so menu, prices, orders and staff accounts are shared.
 
+- **Home** — the bakery's hero video with "Hi, [name]", Order Now, "Track your
+  order" for the latest order in progress, the shop's current coupon, category
+  bubbles, bestsellers and pizza. Tabs: Home · Menu · Custom Cake · Account.
 - **Menu** — browse cakes, customized cakes, pizza and snacks with photos.
+- **Custom Cake** — shape, size, flavour, cream, theme, date/time and up to 6
+  reference photos (gallery or camera; stored privately, only staff can see
+  them). Requests appear in the website's Custom Cakes dashboard.
 - **Order** — four simple steps (cake → your details → date/time → payment)
   with the total always visible at the bottom. Prices and delivery charges are
   calculated by the database (the owner edits delivery charges on the website:

@@ -15,6 +15,7 @@ export type Product = {
   flavours: string[];
   note: string | null;
   isActive: boolean;
+  isFeatured: boolean;
   image: string | null;
 };
 
@@ -27,7 +28,7 @@ export const CATEGORIES = [
 ];
 
 const SELECT = `
-  id, slug, sku, name, description, price_500, base_price, note, is_active,
+  id, slug, sku, name, description, price_500, base_price, note, is_active, is_featured,
   categories ( slug, name ),
   product_images ( url, sort_order ),
   product_flavours ( name ),
@@ -44,6 +45,7 @@ type Row = {
   base_price: number | null;
   note: string | null;
   is_active: boolean;
+  is_featured: boolean | null;
   categories: { slug: string; name: string } | { slug: string; name: string }[] | null;
   product_images: { url: string; sort_order: number }[] | null;
   product_flavours: { name: string }[] | null;
@@ -71,6 +73,7 @@ function mapRow(r: Row): Product {
     flavours: (r.product_flavours ?? []).map((f) => f.name),
     note: r.note,
     isActive: r.is_active,
+    isFeatured: r.is_featured === true,
     image,
   };
 }
@@ -98,4 +101,29 @@ export async function fetchProduct(id: string): Promise<Product | null> {
   const { data, error } = await supabase.from('products').select(SELECT).eq('id', id).maybeSingle();
   if (error) throw error;
   return data ? mapRow(data as unknown as Row) : null;
+}
+
+export type Coupon = { code: string; discount_type: string; discount_value: number; min_order_amount: number };
+
+/** Active, unexpired coupons the shop is offering (public read). */
+export async function fetchCoupons(): Promise<Coupon[]> {
+  const { data } = await supabase
+    .from('coupons')
+    .select('code, discount_type, discount_value, min_order_amount, expires_at, max_uses, used_count')
+    .eq('active', true)
+    .order('created_at', { ascending: false })
+    .limit(10);
+  const now = Date.now();
+  return ((data ?? []) as (Coupon & { expires_at: string | null; max_uses: number | null; used_count: number })[])
+    .filter((c) => (!c.expires_at || new Date(c.expires_at).getTime() > now) && (c.max_uses == null || c.used_count < c.max_uses))
+    .map(({ code, discount_type, discount_value, min_order_amount }) => ({
+      code,
+      discount_type,
+      discount_value: Number(discount_value),
+      min_order_amount: Number(min_order_amount),
+    }));
+}
+
+export function couponLabel(c: Coupon) {
+  return c.discount_type === 'percent' ? `${c.discount_value}% OFF` : `₹${c.discount_value} OFF`;
 }

@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -85,7 +85,8 @@ export default function OrdersScreen() {
   const revenue = todays.reduce((s, o) => s + Number(o.total), 0);
 
   return (
-    <SafeAreaView style={styles.page} edges={['top']}>
+    <SafeAreaView style={styles.page} edges={[]}>
+      <Stack.Screen options={{ title: isStaff ? 'Dashboard' : 'My Orders' }} />
       <FlatList
         data={shown}
         keyExtractor={(o) => o.id}

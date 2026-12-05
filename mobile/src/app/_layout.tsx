@@ -1,3 +1,5 @@
+import { Lato_400Regular, Lato_700Bold, Lato_900Black } from '@expo-google-fonts/lato';
+import { PlayfairDisplay_700Bold, useFonts } from '@expo-google-fonts/playfair-display';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,13 +11,16 @@ SplashScreen.preventAutoHideAsync();
 
 function RootStack() {
   const { session, loading, welcomePending } = useAuth();
+  const [fontsLoaded, fontError] = useFonts({ PlayfairDisplay_700Bold, Lato_400Regular, Lato_700Bold, Lato_900Black });
+  const ready = !loading && (fontsLoaded || !!fontError);
 
-  // Keep the splash screen up until we know whether the customer is signed in,
-  // so a returning customer goes straight to the menu with no flicker.
+  // Keep the splash screen up until we know whether the customer is signed in
+  // (and the brand fonts are ready), so a returning customer goes straight to
+  // the home screen with no flicker.
   useEffect(() => {
-    if (!loading) SplashScreen.hideAsync();
-  }, [loading]);
-  if (loading) return null;
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
 
   const signedIn = !!session && !welcomePending;
 
@@ -34,6 +39,7 @@ function RootStack() {
         <Stack.Screen name="product/[id]" options={{ title: '' }} />
         <Stack.Screen name="order-placed/[id]" options={{ title: 'Your Order', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="staff-order/[id]" options={{ title: 'Order' }} />
+        <Stack.Screen name="orders" options={{ title: 'My Orders' }} />
       </Stack.Protected>
 
       {/* First open / signed out: Welcome → Register or Login. */}
