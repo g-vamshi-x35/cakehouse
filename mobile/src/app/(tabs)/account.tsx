@@ -93,6 +93,7 @@ export default function AccountScreen() {
               <Button title="WhatsApp" variant="whatsapp" onPress={() => openWhatsApp(`Hi ${business.name}!`)} style={{ flex: 1 }} />
             </View>
             <Button title="Open in Maps" variant="outline" onPress={() => Linking.openURL(business.mapsUrl)} />
+            <Button title="Privacy Policy" variant="outline" onPress={() => Linking.openURL('https://cakehousekmp.in/privacy-policy')} />
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -106,6 +106,9 @@ export default function Footer() {
         <p>© {new Date().getFullYear()} Cake House. All rights reserved.</p>
         <p>{business.tagline}</p>
         <div className="flex items-center gap-4">
+          <Link href="/privacy-policy" prefetch={false} className="hover:text-cream-light transition-colors">
+            Privacy Policy
+          </Link>
           <Link href="/delete-account" prefetch={false} className="hover:text-cream-light transition-colors">
             Delete Account
           </Link>
