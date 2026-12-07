@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FiCheck, FiArchive, FiClock, FiSmartphone } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import PageHero from "@/components/ui/PageHero";
@@ -124,7 +125,12 @@ export default async function DeleteAccountPage() {
                 ))}
               </ul>
               <p className="text-xs text-ink/50 mt-5">
-                If you have an order that isn&apos;t delivered yet, we delete your account after it is delivered or cancelled.
+                If you have an order that isn&apos;t delivered yet, we delete your account after it is delivered or cancelled. See
+                our{" "}
+                <Link href="/privacy-policy" className="text-rose font-semibold">
+                  Privacy Policy
+                </Link>{" "}
+                for details.
               </p>
             </div>
           </div>
