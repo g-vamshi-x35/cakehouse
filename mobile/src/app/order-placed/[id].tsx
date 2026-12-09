@@ -1,7 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
+import * as IntentLauncher from 'expo-intent-launcher';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Centered, Row } from '@/components/ui';
 import { business, openWhatsApp } from '@/lib/business';
 import { UPI_ID, UPI_PAY_LINK } from '@/lib/delivery';
@@ -26,14 +28,14 @@ type Confirmation = {
   items: { product_name: string; weight_label: string | null; flavour: string | null; quantity: number }[];
 };
 
-// The same signed PhonePe merchant QR, opened in a specific app (falls back to
-// the phone's UPI app chooser if that app isn't installed).
-const UPI_QUERY = UPI_PAY_LINK.slice(UPI_PAY_LINK.indexOf('?'));
-const APP_LINKS = {
-  phonepe: `phonepe://pay${UPI_QUERY}`,
-  gpay: `tez://upi/pay${UPI_QUERY}`,
-  any: UPI_PAY_LINK,
-};
+// PhonePe and Google Pay block payments that another app starts with a
+// pre-filled link to a shop's QR ("payment declined for security reasons").
+// So we copy the shop's UPI ID and open the app itself: the customer pastes
+// the ID and types ₹100, the same as paying any shop — this always works.
+const UPI_APPS = {
+  phonepe: { name: 'PhonePe', pkg: 'com.phonepe.app', how: 'tap “To Mobile Number / UPI ID”' },
+  gpay: { name: 'Google Pay', pkg: 'com.google.android.apps.nbu.paisa.user', how: 'tap “Pay UPI ID or number”' },
+} as const;
 
 export default function OrderPlacedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,6 +43,8 @@ export default function OrderPlacedScreen() {
   const [loading, setLoading] = useState(true);
   const [claimedPaid, setClaimedPaid] = useState(false);
   const [upiError, setUpiError] = useState('');
+  const [payHelp, setPayHelp] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(
     () =>
@@ -88,15 +92,24 @@ export default function OrderPlacedScreen() {
   const verified = order.payment_status === 'advance_paid' || order.payment_status === 'paid_full';
   const remaining = order.payment_status === 'paid_full' ? 0 : payLater ? total : Math.max(0, total - advance);
 
-  async function openApp(which: keyof typeof APP_LINKS) {
+  async function copyUpiId() {
+    await Clipboard.setStringAsync(UPI_ID).catch(() => {});
+    setCopied(true);
+  }
+
+  async function openApp(which: keyof typeof UPI_APPS) {
+    const app = UPI_APPS[which];
     setUpiError('');
+    await copyUpiId();
+    setPayHelp(`UPI ID copied. In ${app.name}, ${app.how}, paste ${UPI_ID}, enter ₹${advance} and pay. Then come back here.`);
     try {
-      await Linking.openURL(APP_LINKS[which]);
+      if (Platform.OS !== 'android') throw new Error('not android');
+      IntentLauncher.openApplication(app.pkg);
     } catch {
       try {
-        await Linking.openURL(APP_LINKS.any);
+        await Linking.openURL(UPI_PAY_LINK);
       } catch {
-        setUpiError('No UPI app found on this phone. Scan the QR from another phone, or pay to the UPI ID below.');
+        setUpiError(`${app.name} isn't installed. Open any UPI app, pay ₹${advance} to the UPI ID below, or scan the QR from another phone.`);
       }
     }
   }
@@ -146,16 +159,17 @@ export default function OrderPlacedScreen() {
           <Text style={styles.payTitle}>Pay ₹{advance} advance</Text>
           <Button title="Pay with PhonePe" onPress={() => openApp('phonepe')} style={{ alignSelf: 'stretch', backgroundColor: '#5f259f', borderColor: '#5f259f' }} />
           <Button title="Pay with Google Pay" onPress={() => openApp('gpay')} style={{ alignSelf: 'stretch', backgroundColor: '#1a73e8', borderColor: '#1a73e8' }} />
-          <Button title="Other UPI app" variant="outline" onPress={() => openApp('any')} style={styles.full} />
+          {payHelp ? <Text style={styles.help}>{payHelp}</Text> : null}
           {upiError ? <Text style={styles.error}>{upiError}</Text> : null}
           <Text style={styles.muted}>or scan this QR from another phone</Text>
           <Image source={QR} style={styles.qr} contentFit="contain" alt="Cake House UPI QR code" />
           <Text style={styles.body} selectable>
             UPI ID: <Text style={{ fontWeight: '800' }}>{UPI_ID}</Text>
           </Text>
+          <Button title={copied ? 'UPI ID copied ✓' : 'Copy UPI ID'} variant="outline" onPress={copyUpiId} style={styles.full} />
           <View style={styles.steps}>
-            <Text style={styles.stepText}>1. Tap PhonePe or Google Pay (or scan the QR)</Text>
-            <Text style={styles.stepText}>2. Enter ₹{advance} and pay to “{business.name}”</Text>
+            <Text style={styles.stepText}>1. Tap PhonePe or Google Pay (the UPI ID is copied for you)</Text>
+            <Text style={styles.stepText}>2. Choose “Pay to UPI ID”, paste it, enter ₹{advance} and pay</Text>
             <Text style={styles.stepText}>3. Come back here and tap “I&apos;ve paid”</Text>
           </View>
           <Button title="I've paid" onPress={() => setClaimedPaid(true)} style={styles.full} />
@@ -196,6 +210,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, color: C.ink, lineHeight: 22 },
   full: { alignSelf: 'stretch' },
   qr: { width: 240, height: 320, borderRadius: R.md },
+  help: { fontSize: 14, color: C.brown, fontWeight: '700', textAlign: 'center', backgroundColor: C.amberBg, borderRadius: R.md, padding: 10, alignSelf: 'stretch' },
   steps: { alignSelf: 'stretch', gap: 4, backgroundColor: C.page, borderRadius: R.md, padding: 12 },
   stepText: { fontSize: 14, color: C.ink },
   error: { color: C.red, fontSize: 13, textAlign: 'center' },
