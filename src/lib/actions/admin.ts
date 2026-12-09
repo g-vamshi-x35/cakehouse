@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/supabase/public";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { cleanText, isValidEmail } from "@/lib/security/validate";
@@ -89,6 +90,7 @@ export async function saveProductAction(
 
   await logActivity(id ? "Updated product" : "Created product", "product", productId);
   revalidatePath("/dashboard/owner/products");
+  revalidateTag(CATALOG_TAG);
   redirect("/dashboard/owner/products");
 }
 
@@ -97,6 +99,7 @@ export async function deleteProductAction(productId: string) {
   await supabase.from("products").delete().eq("id", productId);
   await logActivity("Deleted product", "product", productId);
   revalidatePath("/dashboard/owner/products");
+  revalidateTag(CATALOG_TAG);
 }
 
 // ---------- Categories ----------
@@ -113,6 +116,7 @@ export async function addCategoryAction(
   const { error } = await supabase.from("categories").insert({ name, slug });
   if (error) return { error: error.message };
   revalidatePath("/dashboard/owner/categories");
+  revalidateTag(CATALOG_TAG);
   return { success: true };
 }
 
@@ -120,6 +124,7 @@ export async function deleteCategoryAction(categoryId: string) {
   const { supabase } = await requireOwnerClient();
   await supabase.from("categories").delete().eq("id", categoryId);
   revalidatePath("/dashboard/owner/categories");
+  revalidateTag(CATALOG_TAG);
 }
 
 // ---------- Inventory ----------
@@ -515,6 +520,7 @@ export async function updatePremiumCakeAction(
 
   await logActivity(price == null ? "Cleared premium cake price" : `Set premium cake price to ₹${price}`, "premium_cake", cakeId);
   revalidatePath("/premium-cakes");
+  revalidateTag(CATALOG_TAG);
   revalidatePath("/menu");
   revalidatePath("/");
   revalidatePath("/dashboard/owner/premium-cakes");

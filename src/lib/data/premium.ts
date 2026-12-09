@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { CATALOG_REVALIDATE, CATALOG_TAG, createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { PREMIUM_CAKES } from "@/data/premium";
 
@@ -29,11 +30,11 @@ type Row = {
  * (set by the owner); if the database can't be reached, the photo list from
  * src/data/premium.ts is shown with "Price on request".
  */
-export async function getPremiumCakes(): Promise<PremiumCakeItem[]> {
+async function getPremiumCakesUncached(): Promise<PremiumCakeItem[]> {
   const fallback = PREMIUM_CAKES.map((c) => ({ ...c, id: null, price: null, priceLabel: null, isAvailable: false }));
   if (!isSupabaseConfigured()) return fallback;
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("premium_cakes")
     .select("id, slug, name, images, price, price_label, is_available, sort_order")
@@ -51,3 +52,8 @@ export async function getPremiumCakes(): Promise<PremiumCakeItem[]> {
     isAvailable: r.is_available === true,
   }));
 }
+
+export const getPremiumCakes = unstable_cache(getPremiumCakesUncached, ["premium.ts:getPremiumCakes"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});

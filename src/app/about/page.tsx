@@ -14,6 +14,9 @@ export const metadata: Metadata = {
     "Meet Cake House — Sri Marlapolama Bakery. A family-run, 100% vegetarian & egg-free bakery handcrafting custom cakes with care.",
 };
 
+// Built ahead of time and refreshed every minute, so the page opens instantly.
+export const revalidate = 60;
+
 export default function AboutPage() {
   return (
     <>

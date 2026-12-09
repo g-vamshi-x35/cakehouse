@@ -14,6 +14,9 @@ export const metadata: Metadata = {
     "Our premium cake collection — signature chocolate, fruit, theme and celebration cakes, handcrafted fresh and 100% eggless in Berhampur.",
 };
 
+// Built ahead of time and refreshed every minute, so the page opens instantly.
+export const revalidate = 60;
+
 export default async function PremiumCakesPage() {
   const cakes = await getPremiumCakes();
   const anyAvailable = cakes.some((c) => c.isAvailable);
