@@ -44,7 +44,8 @@
           "cameraPermission": "Cake House uses the camera so you can take a reference picture for your custom cake.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./plugins/withUpiAppQueries"
     ],
     "experiments": {
       "typedRoutes": true,
