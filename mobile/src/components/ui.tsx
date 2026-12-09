@@ -1,7 +1,4 @@
 import type { ReactNode, Ref } from 'react';
-
-/** Minimal handle for moving focus between fields. */
-export type FocusableInput = { focus: () => void };
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +12,9 @@ import {
 import { C, R } from '@/lib/theme';
 import type { OrderStatus } from '@/lib/orders';
 import { ORDER_STATUS_LABEL } from '@/lib/orders';
+
+/** Minimal handle for moving focus between fields. */
+export type FocusableInput = { focus: () => void };
 
 export function Button({
   title,
