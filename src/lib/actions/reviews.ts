@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { CATALOG_TAG } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
@@ -60,5 +61,6 @@ export async function submitReviewAction(
   }
 
   if (productSlug) revalidatePath(`/menu/${productSlug}`);
+  revalidateTag(CATALOG_TAG);
   return { success: true };
 }

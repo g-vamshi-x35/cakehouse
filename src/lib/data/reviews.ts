@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { CATALOG_REVALIDATE, CATALOG_TAG, createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export type ReviewWithAuthor = {
@@ -61,10 +63,10 @@ type DbFeaturedReviewRow = DbReviewRow & {
 
 // Site-wide highlights for the About page — best-rated reviews that also
 // have a comment (a bare star rating with no text doesn't make a good quote).
-export async function getFeaturedReviews(limit = 6): Promise<FeaturedReview[]> {
+async function getFeaturedReviewsUncached(limit = 6): Promise<FeaturedReview[]> {
   if (!isSupabaseConfigured()) return [];
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("reviews")
     .select("id, rating, comment, is_verified, created_at, profiles ( full_name ), products ( name, slug )")
@@ -91,3 +93,8 @@ export async function getFeaturedReviews(limit = 6): Promise<FeaturedReview[]> {
     };
   });
 }
+
+export const getFeaturedReviews = unstable_cache(getFeaturedReviewsUncached, ["reviews.ts:getFeaturedReviews"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});

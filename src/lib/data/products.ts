@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { CATALOG_REVALIDATE, CATALOG_TAG, createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   products as staticProducts,
@@ -107,10 +109,10 @@ const SELECT = `
   product_weight_options ( label, price )
 `;
 
-export async function getAllProducts(): Promise<Product[]> {
+async function getAllProductsUncached(): Promise<Product[]> {
   if (!isSupabaseConfigured()) return staticProducts;
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("products")
     .select(SELECT)
@@ -120,10 +122,10 @@ export async function getAllProducts(): Promise<Product[]> {
   return (data as unknown as DbProductRow[]).map(mapRow).map(enrichFromStatic);
 }
 
-export async function getProductBySlug(slug: string): Promise<Product | undefined> {
+async function getProductBySlugUncached(slug: string): Promise<Product | undefined> {
   if (!isSupabaseConfigured()) return staticGetBySlug(slug);
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("products")
     .select(SELECT)
@@ -148,10 +150,10 @@ export async function getProductById(id: string): Promise<Product | undefined> {
   return enrichFromStatic(mapRow(data as unknown as DbProductRow));
 }
 
-export async function getFeaturedProducts(): Promise<Product[]> {
+async function getFeaturedProductsUncached(): Promise<Product[]> {
   if (!isSupabaseConfigured()) return staticGetFeatured();
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .from("products")
     .select(SELECT)
@@ -162,10 +164,10 @@ export async function getFeaturedProducts(): Promise<Product[]> {
   return (data as unknown as DbProductRow[]).map(mapRow).map(enrichFromStatic);
 }
 
-export async function getSimilarProducts(product: Product, limit = 4): Promise<Product[]> {
+async function getSimilarProductsUncached(product: Product, limit = 4): Promise<Product[]> {
   if (!isSupabaseConfigured()) return staticGetSimilar(product, limit);
 
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   // Filtering on an embedded (left-joined) relation's column is silently
   // unreliable in PostgREST unless the embed is forced to an inner join —
   // without `!inner` here, categories.slug was never actually applied,
@@ -181,3 +183,23 @@ export async function getSimilarProducts(product: Product, limit = 4): Promise<P
   if (error || !data) return staticGetSimilar(product, limit);
   return (data as unknown as DbProductRow[]).map(mapRow).map(enrichFromStatic);
 }
+
+export const getAllProducts = unstable_cache(getAllProductsUncached, ["products.ts:getAllProducts"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});
+
+export const getProductBySlug = unstable_cache(getProductBySlugUncached, ["products.ts:getProductBySlug"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});
+
+export const getFeaturedProducts = unstable_cache(getFeaturedProductsUncached, ["products.ts:getFeaturedProducts"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});
+
+export const getSimilarProducts = unstable_cache(getSimilarProductsUncached, ["products.ts:getSimilarProducts"], {
+  revalidate: CATALOG_REVALIDATE,
+  tags: [CATALOG_TAG],
+});

@@ -11,6 +11,9 @@ import PizzaPromo from "@/components/sections/PizzaPromo";
 import { getAllProducts } from "@/lib/data/products";
 import { getPremiumCakes } from "@/lib/data/premium";
 
+// Built ahead of time and refreshed every minute, so the page opens instantly.
+export const revalidate = 60;
+
 export default async function Home() {
   // Fetched once and shared below — this used to be 3 separate full-catalog
   // Supabase queries (one per section), which was adding real latency to
