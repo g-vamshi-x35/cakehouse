@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Field } from '@/components/ui';
-import { loginEmailFor, markWelcomeSeen } from '@/lib/account';
+import { loginEmailFor, markWelcomeSeen, onlyPhoneDigits } from '@/lib/account';
 import { business, openWhatsApp } from '@/lib/business';
 import { LOGO } from '@/lib/images';
 import { supabase } from '@/lib/supabase';
@@ -50,8 +50,8 @@ export default function LoginScreen() {
             key={staffMode ? 'email' : 'phone'}
             label={staffMode ? 'Email' : 'Mobile number'}
             value={id}
-            onChangeText={setId}
-            keyboardType={staffMode ? 'email-address' : 'phone-pad'}
+            onChangeText={(t) => setId(staffMode ? t : onlyPhoneDigits(t))}
+            keyboardType={staffMode ? 'email-address' : 'number-pad'}
             autoComplete={staffMode ? 'email' : 'tel'}
             textContentType={staffMode ? 'emailAddress' : 'telephoneNumber'}
             autoCapitalize="none"

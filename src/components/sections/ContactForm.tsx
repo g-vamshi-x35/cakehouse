@@ -1,5 +1,7 @@
 "use client";
 
+import { nameFieldRules, phoneFieldRules } from "@/lib/forms/fieldRules";
+
 import { useState, type FormEvent } from "react";
 import { FiSend } from "react-icons/fi";
 
@@ -54,7 +56,7 @@ export default function ContactForm() {
         <label htmlFor="name" className="sr-only">
           Full Name
         </label>
-        <input id="name" name="name" type="text" placeholder="Full Name" className={inputClasses} />
+        <input id="name" name="name" {...nameFieldRules} placeholder="Full Name" className={inputClasses} />
       </div>
       <div>
         <label htmlFor="email" className="sr-only">
@@ -73,7 +75,7 @@ export default function ContactForm() {
         <label htmlFor="phone" className="sr-only">
           Phone Number
         </label>
-        <input id="phone" name="phone" type="tel" placeholder="Phone Number" className={inputClasses} />
+        <input id="phone" name="phone" {...phoneFieldRules} placeholder="Phone Number" className={inputClasses} />
       </div>
       <div>
         <label htmlFor="subject" className="sr-only">

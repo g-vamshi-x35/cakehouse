@@ -5,6 +5,7 @@ import { FaWhatsapp } from "react-icons/fa";
 import PageHero from "@/components/ui/PageHero";
 import Button from "@/components/ui/Button";
 import PaymentQrCard from "@/components/checkout/PaymentQrCard";
+import SuccessRazorpay from "@/components/checkout/SuccessRazorpay";
 import OrderCelebration from "@/components/checkout/OrderCelebration";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -180,6 +181,11 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
           {needsAdvance && (
             <div className="text-left">
               <p className="text-sm font-semibold text-brown mb-3 text-center">Advance payment</p>
+              {order && UUID_RE.test(orderId) && (
+                <div className="mb-4">
+                  <SuccessRazorpay orderId={orderId} amount={order.advance_amount} />
+                </div>
+              )}
               <PaymentQrCard
                 amount={order?.advance_amount ?? (Number(amount) || QUICK_ORDER_ADVANCE_AMOUNT)}
                 orderNumber={order?.order_number}

@@ -23,11 +23,11 @@ export async function POST(request: Request) {
   const supabase = createAdminClient();
   const { data: order } = await supabase
     .from("orders")
-    .select("id, order_number, advance_amount, payment_status")
+    .select("id, order_number, advance_amount, payment_status, customer_name, customer_phone, customer_email")
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
-  if (order.payment_status !== "unpaid") {
+  if (order.payment_status !== "unpaid" && order.payment_status !== "advance_pending") {
     return NextResponse.json({ error: "This order has already been paid." }, { status: 409 });
   }
 
@@ -59,6 +59,8 @@ export async function POST(request: Request) {
       amount: rpOrder.amount,
       currency: rpOrder.currency,
       keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+      orderNumber: order.order_number,
+      prefill: { name: order.customer_name, contact: order.customer_phone, email: order.customer_email ?? undefined },
     });
   } catch (err) {
     console.error("Razorpay create-order failed:", err);

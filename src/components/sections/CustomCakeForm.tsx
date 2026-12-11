@@ -1,5 +1,7 @@
 "use client";
 
+import { nameFieldRules, phoneFieldRules } from "@/lib/forms/fieldRules";
+
 import { useActionState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 import { submitCustomCakeRequestAction, type CustomCakeActionState } from "@/lib/actions/customCake";
@@ -42,11 +44,11 @@ export default function CustomCakeForm() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="text-xs text-ink/50 mb-1 block px-1">Your Name</label>
-          <input name="customerName" required className={inputClasses} />
+          <input name="customerName" {...nameFieldRules} required className={inputClasses} />
         </div>
         <div>
           <label className="text-xs text-ink/50 mb-1 block px-1">Phone Number</label>
-          <input name="customerPhone" type="tel" required className={inputClasses} />
+          <input name="customerPhone" {...phoneFieldRules} required className={inputClasses} />
         </div>
       </div>
 

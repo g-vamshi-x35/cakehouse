@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { CATALOG_TAG } from "@/lib/supabase/public";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { cleanText, isValidEmail } from "@/lib/security/validate";
+import { cleanText, isValidEmail, isValidName, isValidPhone, normalizePhone } from "@/lib/security/validate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { OrderStatus, PaymentStatus } from "@/lib/supabase/types";
 import { ORDER_STATUS_LABELS } from "@/components/account/OrderStatusBadge";
@@ -333,8 +333,10 @@ export async function inviteEmployeeAction(
 
   const email = cleanText(formData.get("email"), 254).toLowerCase();
   const fullName = cleanText(formData.get("fullName"), 80);
-  const phone = cleanText(formData.get("phone"), 20);
+  const phone = normalizePhone(cleanText(formData.get("phone"), 20));
   const password = String(formData.get("password") || "");
+  if (fullName && !isValidName(fullName)) return { error: "Please enter the name using letters only." };
+  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
   const roleInput = String(formData.get("role") || "employee");
   if (!["employee", "delivery", "owner"].includes(roleInput)) return { error: "Choose a valid role." };
   const role = roleInput as "employee" | "delivery" | "owner";
