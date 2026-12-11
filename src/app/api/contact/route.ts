@@ -3,7 +3,7 @@ import { Resend } from "resend";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { clientIpFrom, hit, RATE_LIMITS, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
-import { cleanText, isValidEmail, isValidPhone } from "@/lib/security/validate";
+import { cleanText, isValidEmail, isValidName, isValidPhone, normalizePhone } from "@/lib/security/validate";
 
 type ContactPayload = {
   name: string;
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
   const name = cleanText(body?.name, 80);
   const email = cleanText(body?.email, 254).toLowerCase();
-  const phone = cleanText(body?.phone, 20);
+  const phone = normalizePhone(cleanText(body?.phone, 20));
   // Subjects go into an email header: no line breaks allowed.
   const subject = cleanText(body?.subject, 150).replace(/[\r\n]+/g, " ");
   const message = cleanText(body?.message, 5000);
@@ -45,8 +45,11 @@ export async function POST(request: Request) {
   if (!isValidEmail(email)) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
   }
+  if (name && !isValidName(name)) {
+    return NextResponse.json({ error: "Please enter your name using letters only." }, { status: 400 });
+  }
   if (phone && !isValidPhone(phone)) {
-    return NextResponse.json({ error: "Please enter a valid 10-digit phone number." }, { status: 400 });
+    return NextResponse.json({ error: "Please enter a valid 10-digit mobile number." }, { status: 400 });
   }
 
   let savedToDb = false;

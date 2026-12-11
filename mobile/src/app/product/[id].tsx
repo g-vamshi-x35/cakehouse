@@ -1,3 +1,4 @@
+import { isValidName, normalizePhone, onlyNameChars, onlyPhoneDigits } from '@/lib/account';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -160,8 +161,12 @@ export default function ProductScreen() {
       setError('Please fill in your name, phone number and delivery address.');
       return;
     }
-    if (!/^\d{10}$/.test(phone.replace(/\D/g, '').slice(-10))) {
-      setError('Please enter a valid 10-digit phone number.');
+    if (!isValidName(name)) {
+      setError('Please enter your name using letters only.');
+      return;
+    }
+    if (!normalizePhone(phone)) {
+      setError('Please enter a valid 10-digit mobile number.');
       return;
     }
     if (needsSchedule && (!date || !time)) {
@@ -176,7 +181,7 @@ export default function ProductScreen() {
       p_custom_message: message,
       p_qty: qty,
       p_customer_name: name.trim(),
-      p_phone: phone.trim(),
+      p_phone: normalizePhone(phone) ?? phone.trim(),
       p_address: address.trim(),
       p_instructions: instructions,
       p_event_date: date,
@@ -252,8 +257,8 @@ export default function ProductScreen() {
         </Step>
 
         <Step n={2} title="Your details">
-          <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
-          <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={14} />
+          <Field label="Your name" value={name} onChangeText={(t) => setName(onlyNameChars(t))} maxLength={60} autoComplete="name" textContentType="name" />
+          <Field label="Mobile number" value={phone} onChangeText={(t) => setPhone(onlyPhoneDigits(t))} keyboardType="number-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="10-digit mobile number" />
           <Field label="Delivery address" value={address} onChangeText={setAddress} multiline placeholder="House, street, village / area" autoComplete="street-address" />
           {address.trim() ? (
             <Text style={styles.deliveryNote}>

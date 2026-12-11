@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Centered, Row } from '@/components/ui';
@@ -12,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 
 const QR = require('../../../assets/images/upi-qr.jpg');
+const WEBSITE = 'https://cakehousekmp.in';
 const CHECK_EVERY_MS = 8000;
 
 type Confirmation = {
@@ -45,6 +47,17 @@ export default function OrderPlacedScreen() {
   const [upiError, setUpiError] = useState('');
   const [payHelp, setPayHelp] = useState('');
   const [copied, setCopied] = useState(false);
+  const [onlinePay, setOnlinePay] = useState(false);
+
+  // Razorpay (cards / any UPI app, confirmed instantly) runs on the website's
+  // payment page; show the button only once the shop has switched it on.
+  useEffect(() => {
+    fetch(`${WEBSITE}/api/payments/config`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => setOnlinePay(Boolean(c?.razorpay)))
+      .catch(() => setOnlinePay(false));
+  }, []);
+
 
   const load = useCallback(
     () =>
@@ -60,6 +73,11 @@ export default function OrderPlacedScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function payOnline() {
+    await WebBrowser.openBrowserAsync(`${WEBSITE}/checkout/success/${id}`);
+    load();
+  }
 
   // While the advance is waiting for staff to check it, look again every few
   // seconds so the confirmation appears as soon as they verify the payment.
@@ -157,6 +175,9 @@ export default function OrderPlacedScreen() {
       {waiting && !claimedPaid && (
         <Card style={{ backgroundColor: C.white, alignItems: 'center' }}>
           <Text style={styles.payTitle}>Pay ₹{advance} advance</Text>
+          {onlinePay && (
+            <Button title={`Pay ₹${advance} online (UPI / Card)`} onPress={payOnline} style={{ alignSelf: 'stretch' }} />
+          )}
           <Button title="Pay with PhonePe" onPress={() => openApp('phonepe')} style={{ alignSelf: 'stretch', backgroundColor: '#5f259f', borderColor: '#5f259f' }} />
           <Button title="Pay with Google Pay" onPress={() => openApp('gpay')} style={{ alignSelf: 'stretch', backgroundColor: '#1a73e8', borderColor: '#1a73e8' }} />
           {payHelp ? <Text style={styles.help}>{payHelp}</Text> : null}

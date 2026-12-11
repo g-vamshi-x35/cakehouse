@@ -88,7 +88,7 @@ export default function AddressManager({ addresses }: { addresses: Address[] }) 
         />
         <div className="grid grid-cols-2 gap-3">
           <input name="city" placeholder="City" className={inputClasses} />
-          <input name="pincode" placeholder="Pincode" className={inputClasses} />
+          <input name="pincode" placeholder="Pincode" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" title="Enter a 6-digit pincode" className={inputClasses} />
         </div>
         {state?.error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-4 py-2">{state.error}</p>}
         <button

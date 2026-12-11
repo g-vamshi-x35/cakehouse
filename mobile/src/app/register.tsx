@@ -3,7 +3,7 @@ import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Field, type FocusableInput } from '@/components/ui';
-import { birthDate, markWelcomeSeen, MIN_PASSWORD, normalizePhone, phoneLoginEmail } from '@/lib/account';
+import { birthDate, isValidName, markWelcomeSeen, MIN_PASSWORD, normalizePhone, onlyNameChars, onlyPhoneDigits, phoneLoginEmail } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { business } from '@/lib/business';
 import { LOGO } from '@/lib/images';
@@ -41,7 +41,7 @@ export default function RegisterScreen() {
       return go('name');
     }
     if (step === 'name') {
-      if (name.trim().length < 2) return setError('Please enter your name.');
+      if (!isValidName(name)) return setError('Please enter your name using letters only.');
       return go('dob');
     }
     if (step === 'dob') {
@@ -61,7 +61,7 @@ export default function RegisterScreen() {
     setAlreadyRegistered(false);
     const phone10 = normalizePhone(phone);
     const dob = birthDate(day, month, year);
-    if (!phone10 || !dob || name.trim().length < 2) return setError('Some details are missing — please go back and check.');
+    if (!phone10 || !dob || !isValidName(name)) return setError('Some details are missing — please go back and check.');
     if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters for your password.`);
     if (password !== confirm) return setError("The two passwords don't match.");
 
@@ -124,12 +124,11 @@ export default function RegisterScreen() {
               <Field
                 label="Mobile number"
                 value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
+                onChangeText={(t) => setPhone(onlyPhoneDigits(t))}
+                keyboardType="number-pad"
                 autoComplete="tel"
                 textContentType="telephoneNumber"
                 placeholder="10-digit mobile number"
-                maxLength={14}
                 autoFocus
                 onSubmitEditing={next}
               />
@@ -139,7 +138,7 @@ export default function RegisterScreen() {
           {step === 'name' && (
             <>
               <Text style={styles.q}>What is your name?</Text>
-              <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" textContentType="name" autoFocus maxLength={60} onSubmitEditing={next} />
+              <Field label="Your name" value={name} onChangeText={(t) => setName(onlyNameChars(t))} autoComplete="name" textContentType="name" autoFocus maxLength={60} onSubmitEditing={next} />
             </>
           )}
           {step === 'dob' && (

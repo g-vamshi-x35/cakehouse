@@ -5,7 +5,7 @@ import { getProductById } from "@/lib/data/products";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { reverseGeocode, distanceFromShopKm } from "@/lib/delivery/geocode";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
-import { cleanText, isHm, isValidPhone, isYmd } from "@/lib/security/validate";
+import { cleanText, isHm, isValidName, isValidPhone, isYmd, normalizePhone } from "@/lib/security/validate";
 
 export type QuickOrderInput = {
   productId: string;
@@ -94,7 +94,7 @@ export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<
     flavour: cleanText(rawInput.flavour, 60),
     customMessage: cleanText(rawInput.customMessage, 120),
     customerName: cleanText(rawInput.customerName, 80),
-    phone: cleanText(rawInput.phone, 20),
+    phone: normalizePhone(cleanText(rawInput.phone, 20)),
     address: cleanText(rawInput.address, 300),
     deliveryInstructions: cleanText(rawInput.deliveryInstructions, 500),
     eventDate: cleanText(rawInput.eventDate, 10),
@@ -104,7 +104,8 @@ export async function placeQuickOrderAction(rawInput: QuickOrderInput): Promise<
   if (!input.customerName || !input.phone || !input.address) {
     return { ok: false, error: "Please fill in your name, phone number and delivery address." };
   }
-  if (!isValidPhone(input.phone)) return { ok: false, error: "Please enter a valid 10-digit phone number." };
+  if (!isValidName(input.customerName)) return { ok: false, error: "Please enter your name using letters only." };
+  if (!isValidPhone(input.phone)) return { ok: false, error: "Please enter a valid 10-digit mobile number." };
   if (input.eventDate && !isYmd(input.eventDate)) return { ok: false, error: "Please choose a valid delivery date." };
   if (input.eventTime && !isHm(input.eventTime)) return { ok: false, error: "Please choose a valid delivery time." };
   if (!/^[0-9a-f-]{36}$/i.test(input.productId)) return { ok: false, error: "This item is no longer available." };

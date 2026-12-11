@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Field } from '@/components/ui';
-import { normalizePhone } from '@/lib/account';
+import { isValidName, normalizePhone, onlyNameChars, onlyPhoneDigits } from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { business, openWhatsApp } from '@/lib/business';
 import { supabase } from '@/lib/supabase';
@@ -114,7 +114,7 @@ export default function CustomCakeScreen() {
   async function submit() {
     setError('');
     if (!session) return setError('Please log in first.');
-    if (name.trim().length < 2) return setError('Please enter your name.');
+    if (!isValidName(name)) return setError('Please enter your name using letters only.');
     const phone10 = normalizePhone(phone);
     if (!phone10) return setError('Please enter a valid 10-digit mobile number.');
     if (!date || !time) return setError('Please choose the day and time you need the cake.');
@@ -228,8 +228,8 @@ export default function CustomCakeScreen() {
           </Card>
 
           <Card style={styles.card}>
-            <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
-            <Field label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={14} />
+            <Field label="Your name" value={name} onChangeText={(t) => setName(onlyNameChars(t))} autoComplete="name" maxLength={60} />
+            <Field label="Mobile number" value={phone} onChangeText={(t) => setPhone(onlyPhoneDigits(t))} keyboardType="number-pad" autoComplete="tel" placeholder="10-digit mobile number" />
           </Card>
 
           {error ? <Text style={styles.error}>{error}</Text> : null}

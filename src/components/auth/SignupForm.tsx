@@ -1,5 +1,7 @@
 "use client";
 
+import { nameFieldRules, phoneFieldRules } from "@/lib/forms/fieldRules";
+
 import { useActionState } from "react";
 import Link from "next/link";
 import { signUpAction, type AuthActionState } from "@/lib/auth/actions";
@@ -21,9 +23,9 @@ export default function SignupForm({ next }: { next?: string }) {
         Save your addresses, track orders, and get a birthday surprise every year.
       </p>
 
-      <input name="fullName" type="text" required placeholder="Full Name" className={inputClasses} />
+      <input name="fullName" {...nameFieldRules} required placeholder="Full Name" className={inputClasses} />
       <input name="email" type="email" required placeholder="Email Address" className={inputClasses} />
-      <input name="phone" type="tel" required placeholder="Phone Number" className={inputClasses} />
+      <input name="phone" {...phoneFieldRules} required placeholder="Phone Number" className={inputClasses} />
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">
           Your birthday (so we can send you a treat every year!)

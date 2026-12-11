@@ -6,13 +6,25 @@ export function cleanText(value: unknown, max: number): string {
     .slice(0, max);
 }
 
-/** Indian mobile/landline: 10 digits, optional +91 / 0 prefix, spaces or dashes allowed. */
+/**
+ * Indian mobile number: exactly 10 digits starting 6–9. Spaces/dashes and a
+ * +91 / 91 / 0 prefix are tolerated (stripped) so pasted numbers still work.
+ */
+export function normalizePhone(phone: string): string {
+  let d = String(phone ?? "").replace(/[\s()-]/g, "");
+  if (/^\+?91\d{10}$/.test(d)) d = d.replace(/^\+?91/, "");
+  else if (/^0\d{10}$/.test(d)) d = d.slice(1);
+  return d;
+}
+
 export function isValidPhone(phone: string): boolean {
-  const compact = phone.replace(/[\s()-]/g, "");
-  if (!/^\+?\d+$/.test(compact)) return false;
-  const digits = compact.replace(/^\+/, "");
-  // 10 digits, or 10 digits after a 91 country code or a leading 0.
-  return /^\d{10}$/.test(digits) || /^91\d{10}$/.test(digits) || /^0\d{10}$/.test(digits);
+  return /^[6-9]\d{9}$/.test(normalizePhone(phone));
+}
+
+/** A person's name: letters (any language), spaces and dots only, 2–60 characters. */
+export function isValidName(name: string): boolean {
+  const n = String(name ?? "").trim();
+  return n.length >= 2 && n.length <= 60 && /^[\p{L}\p{M}][\p{L}\p{M} .]*$/u.test(n);
 }
 
 export function isValidEmail(email: string): boolean {

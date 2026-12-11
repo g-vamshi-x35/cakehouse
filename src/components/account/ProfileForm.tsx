@@ -1,5 +1,7 @@
 "use client";
 
+import { nameFieldRules, phoneFieldRules } from "@/lib/forms/fieldRules";
+
 import { useActionState } from "react";
 import { updateProfileAction, type ActionState } from "@/lib/actions/account";
 
@@ -30,11 +32,11 @@ export default function ProfileForm({
       </div>
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">Full Name</label>
-        <input name="fullName" defaultValue={fullName} className={inputClasses} />
+        <input name="fullName" defaultValue={fullName} {...nameFieldRules} className={inputClasses} />
       </div>
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">Phone Number</label>
-        <input name="phone" defaultValue={phone} type="tel" className={inputClasses} />
+        <input name="phone" defaultValue={phone} {...phoneFieldRules} className={inputClasses} />
       </div>
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">

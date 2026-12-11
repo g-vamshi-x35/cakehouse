@@ -1,5 +1,7 @@
 "use client";
 
+import { nameFieldRules, phoneFieldRules } from "@/lib/forms/fieldRules";
+
 import { useActionState } from "react";
 import { inviteEmployeeAction, removeEmployeeAction, type ActionState } from "@/lib/actions/admin";
 import { inputClasses, AdminTable } from "@/components/admin/AdminUI";
@@ -41,8 +43,8 @@ export default function EmployeeManager({ employees }: { employees: Employee[] }
       <form action={formAction} className="bg-cream rounded-2xl p-6 space-y-4 max-w-lg">
         <h3 className="font-heading text-lg text-brown">Add Staff Account</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <input name="fullName" placeholder="Full Name" required className={inputClasses} />
-          <input name="phone" placeholder="Phone Number" className={inputClasses} />
+          <input name="fullName" {...nameFieldRules} placeholder="Full Name" required className={inputClasses} />
+          <input name="phone" {...phoneFieldRules} placeholder="Phone Number" className={inputClasses} />
         </div>
         <input name="email" type="email" placeholder="Work Email" required className={inputClasses} />
         <input name="password" type="password" placeholder="Temporary Password" required minLength={8} className={inputClasses} />

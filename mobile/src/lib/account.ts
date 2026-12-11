@@ -11,6 +11,25 @@ export function normalizePhone(input: string): string | null {
   return /^[6-9]\d{9}$/.test(d) ? d : null;
 }
 
+/** While typing: keep digits only, at most 10. */
+export function onlyPhoneDigits(input: string): string {
+  let d = input.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.slice(0, 10);
+}
+
+/** While typing: letters (any language), spaces and dots only — no numbers or symbols. */
+export function onlyNameChars(input: string): string {
+  return input.replace(/[^\p{L}\p{M} .]/gu, '').replace(/\s{2,}/g, ' ').replace(/^[\s.]+/, '').slice(0, 60);
+}
+
+/** A person's name: letters, spaces and dots, 2–60 characters. */
+export function isValidName(input: string): boolean {
+  const n = input.trim();
+  return n.length >= 2 && n.length <= 60 && /^[\p{L}\p{M}][\p{L}\p{M} .]*$/u.test(n);
+}
+
 export function phoneLoginEmail(phone10: string) {
   return `91${phone10}@${LOGIN_DOMAIN}`;
 }

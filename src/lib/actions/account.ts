@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cleanText, isValidName, isValidPhone, isYmd, normalizePhone } from "@/lib/security/validate";
 import { createClient } from "@/lib/supabase/server";
 
 export type ActionState = { error?: string; success?: boolean } | null;
@@ -19,9 +20,12 @@ export async function updateProfileAction(
   formData: FormData
 ): Promise<ActionState> {
   const { supabase, user } = await requireUser();
-  const fullName = String(formData.get("fullName") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
-  const birthday = String(formData.get("birthday") || "").trim();
+  const fullName = cleanText(formData.get("fullName"), 60);
+  const phone = normalizePhone(cleanText(formData.get("phone"), 20));
+  const birthday = cleanText(formData.get("birthday"), 10);
+  if (fullName && !isValidName(fullName)) return { error: "Please enter your name using letters only." };
+  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
+  if (birthday && !isYmd(birthday)) return { error: "Please enter a valid date of birth." };
 
   const { error } = await supabase
     .from("profiles")

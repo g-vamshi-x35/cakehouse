@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
-import { cleanText, isHm, isValidPhone, isYmd } from "@/lib/security/validate";
+import { cleanText, isHm, isValidName, isValidPhone, isYmd, normalizePhone } from "@/lib/security/validate";
 
 export type CustomCakeActionState = { error?: string; success?: boolean } | null;
 
@@ -18,7 +18,7 @@ export async function submitCustomCakeRequestAction(
   }
 
   const customerName = cleanText(formData.get("customerName"), 80);
-  const customerPhone = cleanText(formData.get("customerPhone"), 20);
+  const customerPhone = normalizePhone(cleanText(formData.get("customerPhone"), 20));
   const shape = cleanText(formData.get("shape"), 40);
   const size = cleanText(formData.get("size"), 40);
   const layersNum = Math.floor(Number(formData.get("layers")));
@@ -43,7 +43,8 @@ export async function submitCustomCakeRequestAction(
   if (!customerName || !customerPhone) {
     return { error: "Please share your name and phone number." };
   }
-  if (!isValidPhone(customerPhone)) return { error: "Please enter a valid 10-digit phone number." };
+  if (!isValidName(customerName)) return { error: "Please enter your name using letters only." };
+  if (!isValidPhone(customerPhone)) return { error: "Please enter a valid 10-digit mobile number." };
   if (photoPaths.length > 6 || photoPaths.some((p) => !/^requests\/[A-Za-z0-9._-]+$/.test(p))) {
     return { error: "Please add your photos again." };
   }

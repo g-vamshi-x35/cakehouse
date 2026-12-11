@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
-import { cleanText, isValidEmail, isValidPhone, isYmd, safeNextPath } from "@/lib/security/validate";
+import { cleanText, isValidEmail, isValidName, isValidPhone, isYmd, normalizePhone, safeNextPath } from "@/lib/security/validate";
 
 // Shown instead of crashing when .env.local doesn't have the Supabase keys.
 const NOT_CONFIGURED =
@@ -29,14 +29,15 @@ export async function signUpAction(
   const email = cleanText(formData.get("email"), 254).toLowerCase();
   const password = String(formData.get("password") || "");
   const fullName = cleanText(formData.get("fullName"), 80);
-  const phone = cleanText(formData.get("phone"), 20);
+  const phone = normalizePhone(cleanText(formData.get("phone"), 20));
   const birthday = cleanText(formData.get("birthday"), 10);
 
   if (!isValidEmail(email)) return { error: "Please enter a valid email address." };
   if (password.length < MIN_PASSWORD || password.length > 72) {
     return { error: `Please choose a password of at least ${MIN_PASSWORD} characters.` };
   }
-  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit phone number." };
+  if (fullName && !isValidName(fullName)) return { error: "Please enter your name using letters only." };
+  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
   if (birthday && !isYmd(birthday)) return { error: "Please enter a valid birthday." };
 
   const supabase = await createClient();

@@ -1,5 +1,8 @@
 "use client";
 
+import { onlyNameChars, onlyPhoneDigits } from "@/lib/forms/fieldRules";
+import { isValidName, isValidPhone, normalizePhone } from "@/lib/security/validate";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -17,6 +20,7 @@ import {
 } from "@/lib/actions/orders";
 import { QUICK_ORDER_ADVANCE_AMOUNT, MIN_LEAD_HOURS, MAX_LEAD_HOURS_NOTICE } from "@/lib/orders/constants";
 import PaymentQrCard from "@/components/checkout/PaymentQrCard";
+import RazorpayPayButton from "@/components/checkout/RazorpayPayButton";
 import { business } from "@/data/business";
 import { buildWhatsAppLink, orderOnWhatsAppLink } from "@/lib/whatsapp";
 
@@ -89,8 +93,9 @@ function QuickOrderModalInner({
   const [eventTime, setEventTime] = useState(initialSelection?.eventTime ?? "");
   const [leadTimeWarning, setLeadTimeWarning] = useState(false);
 
-  const [name, setName] = useState(savedInfo.name);
-  const [phone, setPhone] = useState(savedInfo.phone);
+  // Saved details from an older visit may contain spaces or +91 — clean them.
+  const [name, setName] = useState(onlyNameChars(savedInfo.name ?? ""));
+  const [phone, setPhone] = useState(onlyPhoneDigits(normalizePhone(savedInfo.phone ?? "")));
   const [address, setAddress] = useState(savedInfo.address);
   const [instructions, setInstructions] = useState(savedInfo.deliveryInstructions);
 
@@ -241,6 +246,14 @@ function QuickOrderModalInner({
       setError("Please fill in your name, phone number and delivery address.");
       return;
     }
+    if (!isValidName(name)) {
+      setError("Please enter your name using letters only.");
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      setError("Please enter a valid 10-digit mobile number.");
+      return;
+    }
     if (unitPrice == null) return;
 
     setSubmitting(true);
@@ -340,6 +353,14 @@ function QuickOrderModalInner({
               {Math.max(0, qrPendingOrder.total - qrPendingOrder.advanceAmount)} is paid on delivery.
             </p>
           </div>
+          <RazorpayPayButton
+            orderId={qrPendingOrder.orderId}
+            amount={qrPendingOrder.advanceAmount}
+            onPaid={() => {
+              onClose();
+              router.push(`/checkout/success/${qrPendingOrder.orderId}?method=razorpay`);
+            }}
+          />
           <PaymentQrCard amount={qrPendingOrder.advanceAmount} orderNumber={qrPendingOrder.orderNumber} />
           <button
             onClick={handleQrConfirm}
@@ -456,12 +477,24 @@ function QuickOrderModalInner({
             />
           )}
 
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" className={inputClasses} />
+          <input
+            value={name}
+            onChange={(e) => setName(onlyNameChars(e.target.value))}
+            placeholder="Your Name"
+            type="text"
+            autoComplete="name"
+            maxLength={60}
+            aria-label="Your name"
+            className={inputClasses}
+          />
           <input
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone Number"
+            onChange={(e) => setPhone(onlyPhoneDigits(e.target.value))}
+            placeholder="10-digit mobile number"
             type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            aria-label="Phone number"
             className={inputClasses}
           />
           <div>
