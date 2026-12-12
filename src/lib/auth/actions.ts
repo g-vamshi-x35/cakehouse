@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { allow, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { allow, clientIp, RATE_LIMIT_MESSAGE } from "@/lib/security/rateLimit";
+import { phoneBirthdayToken, phoneLoginEmail, randomAccountSecret, WRONG_PHONE_OR_DOB } from "@/lib/auth/phoneLogin";
 import { cleanText, isValidEmail, isValidName, isValidPhone, isYmd, normalizePhone, safeNextPath } from "@/lib/security/validate";
 
 // Shown instead of crashing when .env.local doesn't have the Supabase keys.
@@ -18,44 +19,82 @@ function readNext(formData: FormData): string {
   return safeNextPath(formData.get("next"), "/account");
 }
 
-const MIN_PASSWORD = 8;
 
+/** Today minus N years, as YYYY-MM-DD bounds for a sensible date of birth. */
+function isSensibleBirthday(ymd: string): boolean {
+  if (!isYmd(ymd)) return false;
+  const y = Number(ymd.slice(0, 4));
+  const now = new Date().getFullYear();
+  return y >= now - 110 && y <= now - 3;
+}
+
+async function logInWithToken(tokenHash: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+  return !error;
+}
+
+/**
+ * Customer sign-up: name + mobile number + date of birth — no password.
+ * The same account works in the app (it uses the same login address).
+ */
 export async function signUpAction(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
   if (!(await allow("signup"))) return { error: RATE_LIMIT_MESSAGE };
-  const email = cleanText(formData.get("email"), 254).toLowerCase();
-  const password = String(formData.get("password") || "");
   const fullName = cleanText(formData.get("fullName"), 80);
   const phone = normalizePhone(cleanText(formData.get("phone"), 20));
   const birthday = cleanText(formData.get("birthday"), 10);
 
-  if (!isValidEmail(email)) return { error: "Please enter a valid email address." };
-  if (password.length < MIN_PASSWORD || password.length > 72) {
-    return { error: `Please choose a password of at least ${MIN_PASSWORD} characters.` };
-  }
-  if (fullName && !isValidName(fullName)) return { error: "Please enter your name using letters only." };
-  if (phone && !isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
-  if (birthday && !isYmd(birthday)) return { error: "Please enter a valid birthday." };
+  if (!isValidName(fullName)) return { error: "Please enter your name using letters only." };
+  if (!isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
+  if (!isSensibleBirthday(birthday)) return { error: "Please enter your date of birth." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
+    email: phoneLoginEmail(phone),
+    password: randomAccountSecret(),
     options: { data: { full_name: fullName, phone } },
   });
 
-  if (error) return { error: error.message };
-
-  if (data.user && birthday) {
-    await supabase.from("profiles").update({ birthday }).eq("id", data.user.id);
+  if (error) {
+    if (/already registered|already exists/i.test(error.message)) {
+      // Returning customer: same number + birthday simply logs them in.
+      const result = await phoneBirthdayToken(phone, birthday, await clientIp());
+      if ("tokenHash" in result && (await logInWithToken(result.tokenHash))) redirect(readNext(formData));
+      return { error: "This mobile number already has an account. Please log in with your mobile number and date of birth." };
+    }
+    return { error: "Could not create your account. Please try again." };
   }
+
+  if (data.user) {
+    await supabase.from("profiles").update({ birthday, full_name: fullName, phone }).eq("id", data.user.id);
+  }
+
+  redirect("/signup/thanks");
+}
+
+/** Customer login: mobile number + date of birth (no password). */
+export async function phoneSignInAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
+  const phone = normalizePhone(cleanText(formData.get("phone"), 20));
+  const birthday = cleanText(formData.get("birthday"), 10);
+  if (!isValidPhone(phone)) return { error: "Please enter a valid 10-digit mobile number." };
+  if (!isYmd(birthday)) return { error: "Please enter your date of birth." };
+
+  const result = await phoneBirthdayToken(phone, birthday, await clientIp());
+  if ("error" in result) return { error: result.error };
+  if (!(await logInWithToken(result.tokenHash))) return { error: WRONG_PHONE_OR_DOB };
 
   redirect(readNext(formData));
 }
 
+/** Older website accounts made with an email + password. */
 export async function signInAction(
   _prevState: AuthActionState,
   formData: FormData

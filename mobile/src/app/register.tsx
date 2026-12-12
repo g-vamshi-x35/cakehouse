@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Field, type FocusableInput } from '@/components/ui';
 import {
   birthDate,
@@ -37,6 +37,13 @@ export default function RegisterScreen() {
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const monthRef = useRef<FocusableInput>(null);
   const yearRef = useRef<FocusableInput>(null);
+
+  // After the thank-you, open the home page automatically.
+  useEffect(() => {
+    if (step !== 'done') return;
+    const t = setTimeout(() => setWelcomePending(false), 2000);
+    return () => clearTimeout(t);
+  }, [step, setWelcomePending]);
 
   const go = (s: Step) => {
     setError('');
@@ -124,7 +131,8 @@ export default function RegisterScreen() {
             ? `You're logged in to ${business.name}.`
             : `Your ${business.name} account is ready. Next time you open the app, you go straight to the menu.`}
         </Text>
-        <Button title="Start ordering" onPress={() => setWelcomePending(false)} style={{ alignSelf: 'stretch' }} />
+        <ActivityIndicator color={C.rose} />
+        <Text style={styles.hint}>Opening the home page…</Text>
       </View>
     );
   }
