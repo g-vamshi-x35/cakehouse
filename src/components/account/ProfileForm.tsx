@@ -26,10 +26,13 @@ export default function ProfileForm({
 
   return (
     <form action={formAction} className="bg-cream rounded-3xl p-6 space-y-4 max-w-lg">
-      <div>
-        <label className="text-xs text-ink/50 mb-1 block px-1">Email</label>
-        <input value={email} disabled className={`${inputClasses} opacity-60`} />
-      </div>
+      {/* Phone accounts have a private login address — never show it. */}
+      {email && !email.endsWith("@app.cakehousekmp.in") && (
+        <div>
+          <label className="text-xs text-ink/50 mb-1 block px-1">Email</label>
+          <input value={email} disabled className={`${inputClasses} opacity-60`} />
+        </div>
+      )}
       <div>
         <label className="text-xs text-ink/50 mb-1 block px-1">Full Name</label>
         <input name="fullName" defaultValue={fullName} {...nameFieldRules} className={inputClasses} />

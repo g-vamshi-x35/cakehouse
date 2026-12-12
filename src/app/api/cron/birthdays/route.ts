@@ -61,7 +61,8 @@ export async function GET(request: Request) {
     });
 
     const { data: authUser } = await supabase.auth.admin.getUserById(customer.id);
-    if (authUser?.user?.email) {
+    // Phone accounts have a private login address that nobody reads — skip it.
+    if (authUser?.user?.email && !authUser.user.email.endsWith("@app.cakehousekmp.in")) {
       const { subject, text } = birthdayEmail(customer.full_name || "there");
       const sent = await sendEmail({ to: authUser.user.email, subject, text });
       if (sent) emailsSent++;
