@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Centered, Row } from '@/components/ui';
+import { SITE_URL } from '@/lib/account';
 import { business, openWhatsApp } from '@/lib/business';
 import { UPI_ID, UPI_PAY_LINK } from '@/lib/delivery';
 import { formatDate, paymentLabel, type PaymentMethod, type PaymentStatus } from '@/lib/orders';
@@ -13,7 +14,6 @@ import { supabase } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 
 const QR = require('../../../assets/images/upi-qr.jpg');
-const WEBSITE = 'https://cakehousekmp.in';
 const CHECK_EVERY_MS = 8000;
 
 type Confirmation = {
@@ -52,7 +52,7 @@ export default function OrderPlacedScreen() {
   // Razorpay (cards / any UPI app, confirmed instantly) runs on the website's
   // payment page; show the button only once the shop has switched it on.
   useEffect(() => {
-    fetch(`${WEBSITE}/api/payments/config`)
+    fetch(`${SITE_URL}/api/payments/config`)
       .then((r) => (r.ok ? r.json() : null))
       .then((c) => setOnlinePay(Boolean(c?.razorpay)))
       .catch(() => setOnlinePay(false));
@@ -75,7 +75,7 @@ export default function OrderPlacedScreen() {
   }, [load]);
 
   async function payOnline() {
-    await WebBrowser.openBrowserAsync(`${WEBSITE}/checkout/success/${id}`);
+    await WebBrowser.openBrowserAsync(`${SITE_URL}/checkout/success/${id}`);
     load();
   }
 

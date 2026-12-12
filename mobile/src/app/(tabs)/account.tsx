@@ -47,7 +47,7 @@ export default function AccountScreen() {
       signOut().then(() => router.replace('/login'));
     };
     if (Platform.OS === 'web') return run();
-    Alert.alert('Log out?', 'You will need your mobile number and password to log in again.', [
+    Alert.alert('Log out?', isStaff ? 'You will need your email and password to log in again.' : 'You can log in again with your mobile number and date of birth.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: run },
     ]);

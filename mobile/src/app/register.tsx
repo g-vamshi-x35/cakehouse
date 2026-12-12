@@ -3,26 +3,35 @@ import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Field, type FocusableInput } from '@/components/ui';
-import { birthDate, isValidName, markWelcomeSeen, MIN_PASSWORD, normalizePhone, onlyNameChars, onlyPhoneDigits, phoneLoginEmail } from '@/lib/account';
+import {
+  birthDate,
+  isValidName,
+  loginWithPhoneAndBirthday,
+  markWelcomeSeen,
+  normalizePhone,
+  onlyNameChars,
+  onlyPhoneDigits,
+  phoneLoginEmail,
+  randomSecret,
+} from '@/lib/account';
 import { useAuth } from '@/lib/auth';
 import { business } from '@/lib/business';
 import { LOGO } from '@/lib/images';
 import { supabase } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 
-type Step = 'phone' | 'name' | 'dob' | 'password' | 'done';
-const STEPS: Step[] = ['phone', 'name', 'dob', 'password'];
+type Step = 'name' | 'phone' | 'dob' | 'done';
+const STEPS: Step[] = ['name', 'phone', 'dob'];
 
 export default function RegisterScreen() {
   const { setWelcomePending } = useAuth();
-  const [step, setStep] = useState<Step>('phone');
+  const [step, setStep] = useState<Step>('name');
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
+  const [returning, setReturning] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
@@ -36,17 +45,17 @@ export default function RegisterScreen() {
 
   function next() {
     setError('');
-    if (step === 'phone') {
-      if (!normalizePhone(phone)) return setError('Please enter a valid 10-digit mobile number.');
-      return go('name');
-    }
     if (step === 'name') {
       if (!isValidName(name)) return setError('Please enter your name using letters only.');
+      return go('phone');
+    }
+    if (step === 'phone') {
+      if (!normalizePhone(phone)) return setError('Please enter a valid 10-digit mobile number.');
       return go('dob');
     }
     if (step === 'dob') {
       if (!birthDate(day, month, year)) return setError('Please enter a valid date of birth (DD / MM / YYYY).');
-      return go('password');
+      return createAccount();
     }
   }
 
@@ -62,23 +71,35 @@ export default function RegisterScreen() {
     const phone10 = normalizePhone(phone);
     const dob = birthDate(day, month, year);
     if (!phone10 || !dob || !isValidName(name)) return setError('Some details are missing — please go back and check.');
-    if (password.length < MIN_PASSWORD) return setError(`Please use at least ${MIN_PASSWORD} characters for your password.`);
-    if (password !== confirm) return setError("The two passwords don't match.");
 
     setBusy(true);
     // Keep this screen open for the Thank You step after the account is created.
     setWelcomePending(true);
     const { data, error: err } = await supabase.auth.signUp({
       email: phoneLoginEmail(phone10),
-      password,
+      // No password for the customer: a random secret that never leaves this phone.
+      password: randomSecret(),
       options: { data: { full_name: name.trim(), phone: phone10 } },
     });
     if (err || !data.session) {
       setBusy(false);
       setWelcomePending(false);
       if (err && /already registered|already exists/i.test(err.message)) {
+        // Returning customer (new phone or reinstalled app): log them in with
+        // the same number + birthday instead.
+        setBusy(true);
+        setWelcomePending(true);
+        const loginError = await loginWithPhoneAndBirthday(phone10, dob);
+        setBusy(false);
+        if (!loginError) {
+          markWelcomeSeen();
+          setReturning(true);
+          setStep('done');
+          return;
+        }
+        setWelcomePending(false);
         setAlreadyRegistered(true);
-        return setError('This mobile number already has an account. Please log in.');
+        return setError(`This mobile number already has an account. ${loginError}`);
       }
       if (err && /network|fetch/i.test(err.message)) return setError('No internet connection. Please check and try again.');
       return setError(err?.message || 'Could not create your account. Please try again.');
@@ -95,8 +116,14 @@ export default function RegisterScreen() {
       <View style={[styles.page, { justifyContent: 'center', alignItems: 'center', gap: 16 }]}>
         <Stack.Screen options={{ headerShown: false }} />
         <Text style={{ fontSize: 64 }}>🎉</Text>
-        <Text style={styles.big}>Thank you, {name.trim().split(' ')[0]}!</Text>
-        <Text style={[styles.sub, { textAlign: 'center' }]}>Your {business.name} account is ready. Next time you open the app, you go straight to the menu.</Text>
+        <Text style={styles.big}>
+          {returning ? 'Welcome back' : 'Thank you'}, {name.trim().split(' ')[0]}!
+        </Text>
+        <Text style={[styles.sub, { textAlign: 'center' }]}>
+          {returning
+            ? `You're logged in to ${business.name}.`
+            : `Your ${business.name} account is ready. Next time you open the app, you go straight to the menu.`}
+        </Text>
         <Button title="Start ordering" onPress={() => setWelcomePending(false)} style={{ alignSelf: 'stretch' }} />
       </View>
     );
@@ -132,7 +159,7 @@ export default function RegisterScreen() {
                 autoFocus
                 onSubmitEditing={next}
               />
-              <Text style={styles.hint}>You will use this number to log in.</Text>
+              <Text style={styles.hint}>We use this number for your orders. No password needed.</Text>
             </>
           )}
           {step === 'name' && (
@@ -144,7 +171,7 @@ export default function RegisterScreen() {
           {step === 'dob' && (
             <>
               <Text style={styles.q}>When is your birthday?</Text>
-              <Text style={styles.hint}>We send you a birthday treat every year 🎂</Text>
+              <Text style={styles.hint}>We send you a birthday treat every year 🎂 You also use it to log in again.</Text>
               <View style={styles.dobRow}>
                 <View style={styles.dobCell}>
                   <Field
@@ -192,35 +219,11 @@ export default function RegisterScreen() {
               </View>
             </>
           )}
-          {step === 'password' && (
-            <>
-              <Text style={styles.q}>Create a password</Text>
-              <Field
-                label={`Password (at least ${MIN_PASSWORD} characters)`}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoComplete="new-password"
-                textContentType="newPassword"
-                autoFocus
-              />
-              <Field
-                label="Type the password again"
-                value={confirm}
-                onChangeText={setConfirm}
-                secureTextEntry
-                autoComplete="new-password"
-                textContentType="newPassword"
-                onSubmitEditing={createAccount}
-              />
-            </>
-          )}
-
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {alreadyRegistered && <Button title="Go to Log in" variant="outline" onPress={() => router.replace('/login')} />}
 
-          {step === 'password' ? (
-            <Button title="Create account" onPress={createAccount} loading={busy} />
+          {step === 'dob' ? (
+            <Button title="Finish" onPress={next} loading={busy} />
           ) : (
             <Button title="Next" onPress={next} />
           )}

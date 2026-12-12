@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return NextResponse.json(
     { razorpay: isRazorpayConfigured() && isAdminClientConfigured() },
-    { headers: { "Cache-Control": "public, max-age=60" } }
+    { headers: { "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*" } }
   );
 }
