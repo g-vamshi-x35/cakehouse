@@ -1,7 +1,39 @@
-// Customers sign in with their mobile number + password. Supabase logins are
-// email based (SMS needs a paid provider), so each number gets a private
-// app-only login address. It is never shown to customers and no email is sent.
+import { getRandomBytes } from 'expo-crypto';
+import { supabase } from './supabase';
+
+// Customers sign up with name, mobile number and birthday — no password.
+// Supabase logins are email based (SMS needs a paid provider), so each number
+// gets a private app-only login address with a random secret that never
+// leaves the phone. It is never shown to customers and no email is sent.
+// To log in again (after logging out, or on a new phone) the customer enters
+// their mobile number + date of birth, checked by the website's server.
 const LOGIN_DOMAIN = 'app.cakehousekmp.in';
+
+/** The website (its server checks phone + birthday logins and runs payments). */
+export const SITE_URL = process.env.EXPO_PUBLIC_SITE_URL || 'https://cakehousekmp.in';
+
+/** A long random secret for the account; the customer never sees or types it. */
+export function randomSecret(): string {
+  return Array.from(getRandomBytes(24), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Sign in with mobile number + date of birth. Returns an error message, or null on success. */
+export async function loginWithPhoneAndBirthday(phone10: string, dob: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch(`${SITE_URL}/api/app/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: phone10, dob }),
+    });
+  } catch {
+    return 'No internet connection. Please check and try again.';
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.tokenHash) return data.error || 'Could not log you in. Please try again.';
+  const { error } = await supabase.auth.verifyOtp({ token_hash: data.tokenHash, type: 'email' });
+  return error ? 'Could not log you in. Please try again.' : null;
+}
 
 /** 10-digit Indian mobile number, or null if it isn't one. */
 export function normalizePhone(input: string): string | null {
@@ -58,7 +90,6 @@ export function birthDate(day: string, month: string, year: string): string | nu
   return `${y}-${p(m)}-${p(d)}`;
 }
 
-export const MIN_PASSWORD = 8;
 
 // "Welcome" is shown only on the very first open; after that a signed-out
 // user lands on Login. Stored in the app's private storage.
