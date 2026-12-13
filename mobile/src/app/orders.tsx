@@ -12,6 +12,7 @@ type OrderRow = {
   id: string;
   order_number: string;
   customer_name: string;
+  customer_phone: string;
   total: number;
   order_status: OrderStatus;
   payment_status: PaymentStatus;
@@ -43,7 +44,7 @@ export default function OrdersScreen() {
     }
     let q = supabase
       .from('orders')
-      .select('id, order_number, customer_name, total, order_status, payment_status, payment_method, event_date, event_time, created_at')
+      .select('id, order_number, customer_name, customer_phone, total, order_status, payment_status, payment_method, event_date, event_time, created_at')
       .order('created_at', { ascending: false })
       .limit(200);
     // Row Level Security already limits this: customers get their own
@@ -127,7 +128,7 @@ export default function OrdersScreen() {
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.num}>#{item.order_number}</Text>
               <Text style={styles.muted} numberOfLines={1}>
-                {isStaff ? item.customer_name : formatDate(item.created_at)}
+                {isStaff ? `${item.customer_name} · ${item.customer_phone}` : formatDate(item.created_at)}
                 {item.event_date ? ` · for ${formatDate(item.event_date)}${item.event_time ? ` ${item.event_time.slice(0, 5)}` : ''}` : ''}
               </Text>
               <Text style={styles.small}>{paymentLabel(item.payment_status, item.payment_method)}</Text>

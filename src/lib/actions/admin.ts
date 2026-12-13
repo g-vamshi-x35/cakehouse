@@ -564,6 +564,31 @@ export async function regenerateAlertTopicAction(): Promise<ActionState> {
   return { success: true };
 }
 
+// ---------- WhatsApp messages (n8n) ----------
+
+export async function updateWhatsAppSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const enabled = formData.get("whatsappEnabled") === "on";
+  const url = String(formData.get("webhookUrl") ?? "").trim();
+  if (url && !/^https:\/\/[^\s]+$/.test(url)) return { error: "The n8n webhook URL must start with https://" };
+  if (enabled && !url) return { error: "Paste your n8n webhook URL before switching WhatsApp messages on." };
+  const { error } = await supabase
+    .from("shop_alert_settings")
+    .update({ n8n_webhook_url: url || null, whatsapp_enabled: enabled, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/owner/alerts");
+  return { success: true };
+}
+
+export async function sendTestWhatsAppAction(phone: string): Promise<ActionState> {
+  const { supabase } = await requireOwnerClient();
+  const { data, error } = await supabase.rpc("owner_send_test_whatsapp", { p_phone: phone });
+  if (error) return { error: error.message };
+  if (!data) return { error: "Save your n8n webhook URL first." };
+  return { success: true };
+}
+
 // ---------- Delivery charges ----------
 
 function parseCharge(raw: FormDataEntryValue | null): number | null {

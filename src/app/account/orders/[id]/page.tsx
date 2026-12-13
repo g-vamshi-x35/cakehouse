@@ -6,6 +6,7 @@ import OrderStatusBadge, {
   ORDER_STATUS_LABELS,
 } from "@/components/account/OrderStatusBadge";
 import ReorderButton from "@/components/account/ReorderButton";
+import CancelOrderButton from "@/components/account/CancelOrderButton";
 import { createClient } from "@/lib/supabase/server";
 import { getProductById } from "@/lib/data/products";
 
@@ -135,6 +136,22 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </div>
           )}
         </div>
+
+        {(order.order_status === "pending" || order.order_status === "confirmed") && (
+          <div className="mt-6 pt-6 border-t border-brown/15">
+            <CancelOrderButton
+              orderId={order.id}
+              paid={order.payment_status === "advance_paid" || order.payment_status === "paid_full"}
+            />
+          </div>
+        )}
+        {isCancelled && (
+          <p className="mt-6 rounded-xl bg-red-50 text-red-700 text-sm px-4 py-3">
+            This order was cancelled.
+            {(order.payment_status === "advance_paid" || order.payment_status === "paid_full") &&
+              " Any payment you made will be refunded by the shop."}
+          </p>
+        )}
       </div>
 
       {order.order_status === "delivered" && reorderProduct && (

@@ -24,7 +24,7 @@ export default async function EmployeeOrdersPage({
 
   let query = supabase
     .from("orders")
-    .select("id, order_number, customer_name, total, order_status, created_at")
+    .select("id, order_number, customer_name, customer_phone, total, order_status, created_at")
     .order("created_at", { ascending: false });
 
   const validStatus = VALID_STATUSES.find((s) => s === status);
@@ -58,7 +58,12 @@ export default async function EmployeeOrdersPage({
         {(orders ?? []).map((order) => (
           <tr key={order.id}>
             <td className="px-4 py-3 font-semibold text-ink">#{order.order_number}</td>
-            <td className="px-4 py-3">{order.customer_name}</td>
+            <td className="px-4 py-3">
+              <p className="text-ink">{order.customer_name}</p>
+              <a href={`tel:+91${order.customer_phone}`} className="text-xs text-rose hover:text-brown">
+                {order.customer_phone}
+              </a>
+            </td>
             <td className="px-4 py-3">₹{order.total}</td>
             <td className="px-4 py-3">
               <OrderStatusBadge status={order.order_status} />
