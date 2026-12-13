@@ -1,0 +1,80 @@
+{
+  "name": "Cake House – WhatsApp messages",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cakehouse",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "1",
+      "name": "From Cake House",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "cakehouse"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cake House → WhatsApp (Meta WhatsApp Cloud API)\n// 1. Paste the secret from Owner dashboard → Phone Alerts & WhatsApp.\nconst SECRET = 'PASTE_SECRET_FROM_OWNER_DASHBOARD';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const headers = item.json.headers || {};\n  if (headers['x-cakehouse-secret'] !== SECRET) continue; // not from your shop: ignore\n  const e = item.json.body || {};\n  const to = e.whatsapp_to; // 91XXXXXXXXXX\n  if (!to) continue;\n  const t = (s) => ({ type: 'text', text: String(s ?? '').slice(0, 1000) || '-' });\n  let template;\n  if (e.event === 'order_placed') {\n    template = { name: 'order_confirmation', params: [e.first_name, e.order_number, e.items.replace(/\\n/g, ', '), e.total, e.delivery_when, e.track_url] };\n  } else if (e.event === 'order_cancelled') {\n    template = { name: 'order_cancelled', params: [e.first_name, e.order_number] };\n  } else if (e.event === 'birthday') {\n    template = { name: 'birthday_wish', params: [e.first_name || 'friend'] };\n  } else if (e.event === 'test') {\n    template = { name: 'hello_world', params: [] , lang: 'en_US' };\n  } else continue;\n  out.push({ json: {\n    to,\n    message: e.message, // ready-made text, if you prefer another WhatsApp service\n    body: {\n      messaging_product: 'whatsapp',\n      to,\n      type: 'template',\n      template: {\n        name: template.name,\n        language: { code: template.lang || 'en' },\n        ...(template.params.length ? { components: [{ type: 'body', parameters: template.params.map(t) }] } : {}),\n      },\n    },\n  } });\n}\nreturn out;\n"
+      },
+      "id": "2",
+      "name": "Check secret + build WhatsApp message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/PASTE_PHONE_NUMBER_ID/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "3",
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "From Cake House": {
+      "main": [
+        [
+          {
+            "node": "Check secret + build WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check secret + build WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

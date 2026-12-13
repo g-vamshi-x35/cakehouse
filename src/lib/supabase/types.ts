@@ -435,8 +435,26 @@ export interface Database {
         { key: string; value?: Record<string, unknown> | null }
       >;
       shop_alert_settings: TableDef<
-        { id: number; ntfy_topic: string; enabled: boolean; site_url: string; updated_at: string },
-        { id?: number; ntfy_topic: string; enabled?: boolean; site_url?: string; updated_at?: string }
+        {
+          id: number;
+          ntfy_topic: string;
+          enabled: boolean;
+          site_url: string;
+          updated_at: string;
+          n8n_webhook_url: string | null;
+          n8n_secret: string;
+          whatsapp_enabled: boolean;
+        },
+        {
+          id?: number;
+          ntfy_topic: string;
+          enabled?: boolean;
+          site_url?: string;
+          updated_at?: string;
+          n8n_webhook_url?: string | null;
+          n8n_secret?: string;
+          whatsapp_enabled?: boolean;
+        }
       >;
       premium_cakes: TableDef<
         {
@@ -553,6 +571,14 @@ export interface Database {
       };
       owner_send_test_alert: {
         Args: Record<string, never>;
+        Returns: void;
+      };
+      owner_send_test_whatsapp: {
+        Args: { p_phone: string };
+        Returns: boolean;
+      };
+      cancel_my_order: {
+        Args: { p_order_id: string; p_reason?: string };
         Returns: void;
       };
       get_order_confirmation: {

@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Centered, Row } from '@/components/ui';
+import { Button, Card, Centered, Chip, Row } from '@/components/ui';
 import { SITE_URL } from '@/lib/account';
 import { business, openWhatsApp } from '@/lib/business';
 import { UPI_ID, UPI_PAY_LINK } from '@/lib/delivery';
@@ -39,10 +39,17 @@ const UPI_APPS = {
   gpay: { name: 'Google Pay', pkg: 'com.google.android.apps.nbu.paisa.user', how: 'tap “Pay UPI ID or number”' },
 } as const;
 
+const CANCEL_REASONS = ['Ordered by mistake', 'Change of plans', 'Want to change the order', "Delivery time doesn't suit me"] as const;
+
 export default function OrderPlacedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [order, setOrder] = useState<Confirmation | null>(null);
   const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState<string>(CANCEL_REASONS[0]);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const [claimedPaid, setClaimedPaid] = useState(false);
   const [upiError, setUpiError] = useState('');
   const [payHelp, setPayHelp] = useState('');
@@ -66,6 +73,8 @@ export default function OrderPlacedScreen() {
         .then(({ data }) => {
           if (data) setOrder(data as Confirmation);
         })
+        .then(() => supabase.from('orders').select('order_status').eq('id', id).maybeSingle())
+        .then(({ data }) => setStatus((data?.order_status as string | undefined) ?? null))
         .then(() => setLoading(false)),
     [id]
   );
@@ -74,6 +83,16 @@ export default function OrderPlacedScreen() {
     load();
   }, [load]);
 
+  async function cancelOrder() {
+    setCancelling(true);
+    setCancelError('');
+    const { error } = await supabase.rpc('cancel_my_order', { p_order_id: id, p_reason: cancelReason });
+    setCancelling(false);
+    if (error) return setCancelError(error.message || 'Could not cancel. Please call the shop.');
+    setCancelOpen(false);
+    load();
+  }
+
   async function payOnline() {
     await WebBrowser.openBrowserAsync(`${SITE_URL}/checkout/success/${id}`);
     load();
@@ -81,7 +100,9 @@ export default function OrderPlacedScreen() {
 
   // While the advance is waiting for staff to check it, look again every few
   // seconds so the confirmation appears as soon as they verify the payment.
-  const waiting = order?.payment_status === 'advance_pending';
+  const cancelled = status === 'cancelled';
+  const canCancel = status === 'pending' || status === 'confirmed';
+  const waiting = order?.payment_status === 'advance_pending' && !cancelled;
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(load, CHECK_EVERY_MS);
@@ -135,7 +156,11 @@ export default function OrderPlacedScreen() {
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
       {/* Heading: success is only shown for Pay Later or a payment staff have verified. */}
-      {payLater || verified ? (
+      {cancelled ? (
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <Text style={styles.title}>Order #{order.order_number}</Text>
+        </View>
+      ) : payLater || verified ? (
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Text style={{ fontSize: 54 }}>🎉</Text>
           <Text style={styles.title}>Thank you!</Text>
@@ -208,6 +233,36 @@ export default function OrderPlacedScreen() {
           <Button title="Send payment screenshot on WhatsApp" variant="whatsapp" style={styles.full}
             onPress={() => openWhatsApp(`Hi ${business.name}! I paid the ₹${advance} advance for order #${order.order_number}. Sending the screenshot.`)} />
           <Button title="I haven't paid yet — show QR again" variant="outline" style={styles.full} onPress={() => setClaimedPaid(false)} />
+        </Card>
+      )}
+
+      {cancelled && (
+        <Card style={{ backgroundColor: C.redBg }}>
+          <Text style={[styles.payTitle, { color: C.red }]}>This order was cancelled</Text>
+          {(order.payment_status === 'advance_paid' || order.payment_status === 'paid_full') && (
+            <Text style={[styles.body, { textAlign: 'center' }]}>Your payment will be refunded by the shop.</Text>
+          )}
+        </Card>
+      )}
+
+      {canCancel && !cancelOpen && (
+        <Button title="Cancel order" variant="outline" onPress={() => setCancelOpen(true)} style={{ borderColor: C.red }} />
+      )}
+      {canCancel && cancelOpen && (
+        <Card style={{ backgroundColor: C.white, gap: 10 }}>
+          <Text style={styles.payTitle}>Cancel this order?</Text>
+          <Text style={styles.muted}>Why are you cancelling?</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {CANCEL_REASONS.map((r) => (
+              <Chip key={r} label={r} selected={cancelReason === r} onPress={() => setCancelReason(r)} />
+            ))}
+          </View>
+          {(order.payment_status === 'advance_paid' || order.payment_status === 'paid_full') && (
+            <Text style={styles.body}>Your advance will be refunded by the shop.</Text>
+          )}
+          {cancelError ? <Text style={styles.error}>{cancelError}</Text> : null}
+          <Button title="Yes, cancel order" onPress={cancelOrder} loading={cancelling} style={{ backgroundColor: C.red, borderColor: C.red }} />
+          <Button title="Keep my order" variant="outline" onPress={() => setCancelOpen(false)} disabled={cancelling} />
         </Card>
       )}
 
