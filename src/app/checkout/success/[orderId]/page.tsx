@@ -6,6 +6,10 @@ import PageHero from "@/components/ui/PageHero";
 import Button from "@/components/ui/Button";
 import PaymentQrCard from "@/components/checkout/PaymentQrCard";
 import SuccessRazorpay from "@/components/checkout/SuccessRazorpay";
+import PhonePePayButton from "@/components/checkout/PhonePePayButton";
+import PhonePeReturnCheck from "@/components/checkout/PhonePeReturnCheck";
+import { isPhonePeConfigured, syncPhonePePayment } from "@/lib/payments/phonepe";
+import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import OrderCelebration from "@/components/checkout/OrderCelebration";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -18,7 +22,7 @@ export const metadata: Metadata = { title: "Order Confirmed | Cake House" };
 
 type Props = {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ method?: string; amount?: string }>;
+  searchParams: Promise<{ method?: string; amount?: string; pp?: string }>;
 };
 
 type OrderRow = {
@@ -33,7 +37,7 @@ type OrderRow = {
   event_date: string | null;
   event_time?: string | null;
   payment_status: PaymentStatus;
-  payment_method?: "razorpay" | "qr_manual" | "cod";
+  payment_method?: "razorpay" | "phonepe" | "qr_manual" | "cod";
 };
 
 type OrderItemRow = {
@@ -64,7 +68,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default async function OrderSuccessPage({ params, searchParams }: Props) {
   const { orderId } = await params;
-  const { method, amount } = await searchParams;
+  const { method, amount, pp } = await searchParams;
+  const phonepeOn = isPhonePeConfigured() && isAdminClientConfigured();
+
+  // Back from PhonePe's payment page: ask PhonePe for the result right away so
+  // the customer sees "Advance Paid" without waiting for the webhook.
+  if (phonepeOn && pp && /^[A-Za-z0-9_-]{1,63}$/.test(pp) && UUID_RE.test(orderId)) {
+    await syncPhonePePayment(createAdminClient(), pp).catch((err) => console.error("PhonePe return check failed:", err));
+  }
 
   let order: OrderRow | null = null;
   let orderItems: OrderItemRow[] = [];
@@ -94,6 +105,7 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
       : PAYMENT_STATUS_LABEL[order.payment_status]
     : null;
   const needsAdvance = order ? order.payment_status === "advance_pending" : method === "qr";
+  const paidOnline = order?.payment_method === "phonepe" || order?.payment_method === "razorpay";
 
   return (
     <>
@@ -155,7 +167,13 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
               <DetailRow label="Total Amount" value={`₹${order.total}`} />
               <DetailRow
                 label="Payment"
-                value={isPayLater ? "Pay Later (on delivery)" : `₹${order.advance_amount} advance by UPI`}
+                value={
+                  isPayLater
+                    ? "Pay Later (on delivery)"
+                    : paidOnline
+                      ? `₹${order.advance_amount} advance paid online`
+                      : `₹${order.advance_amount} advance by UPI`
+                }
               />
               <DetailRow
                 label={isPayLater ? "To pay on delivery" : "Remaining on delivery"}
@@ -181,9 +199,15 @@ export default async function OrderSuccessPage({ params, searchParams }: Props) 
           {needsAdvance && (
             <div className="text-left">
               <p className="text-sm font-semibold text-brown mb-3 text-center">Advance payment</p>
-              {order && UUID_RE.test(orderId) && (
+              {pp && phonepeOn && UUID_RE.test(orderId) && (
                 <div className="mb-4">
-                  <SuccessRazorpay orderId={orderId} amount={order.advance_amount} />
+                  <PhonePeReturnCheck orderId={orderId} />
+                </div>
+              )}
+              {order && UUID_RE.test(orderId) && (
+                <div className="mb-4 space-y-3">
+                  <PhonePePayButton orderId={orderId} amount={order.advance_amount} enabled={phonepeOn} />
+                  {!phonepeOn && <SuccessRazorpay orderId={orderId} amount={order.advance_amount} />}
                 </div>
               )}
               <PaymentQrCard

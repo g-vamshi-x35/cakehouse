@@ -54,15 +54,17 @@ export default function OrderPlacedScreen() {
   const [upiError, setUpiError] = useState('');
   const [payHelp, setPayHelp] = useState('');
   const [copied, setCopied] = useState(false);
-  const [onlinePay, setOnlinePay] = useState(false);
+  const [onlinePay, setOnlinePay] = useState<'phonepe' | 'razorpay' | null>(null);
+  const [payingOnline, setPayingOnline] = useState(false);
+  const [onlineError, setOnlineError] = useState('');
 
-  // Razorpay (cards / any UPI app, confirmed instantly) runs on the website's
-  // payment page; show the button only once the shop has switched it on.
+  // Online payment (PhonePe gateway: any UPI app or card, confirmed
+  // automatically). Shown only once the shop has switched it on.
   useEffect(() => {
     fetch(`${SITE_URL}/api/payments/config`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((c) => setOnlinePay(Boolean(c?.razorpay)))
-      .catch(() => setOnlinePay(false));
+      .then((c) => setOnlinePay(c?.phonepe ? 'phonepe' : c?.razorpay ? 'razorpay' : null))
+      .catch(() => setOnlinePay(null));
   }, []);
 
 
@@ -94,8 +96,41 @@ export default function OrderPlacedScreen() {
   }
 
   async function payOnline() {
-    await WebBrowser.openBrowserAsync(`${SITE_URL}/checkout/success/${id}`);
-    load();
+    if (onlinePay !== 'phonepe') {
+      await WebBrowser.openBrowserAsync(`${SITE_URL}/checkout/success/${id}`);
+      return load();
+    }
+    setPayingOnline(true);
+    setOnlineError('');
+    try {
+      const res = await fetch(`${SITE_URL}/api/payments/phonepe/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.redirectUrl) {
+        setOnlineError(data.error ?? 'Could not start payment. Please try again or use the QR below.');
+        return;
+      }
+      // PhonePe's page opens in the browser; it hands off to PhonePe / GPay /
+      // any UPI app and comes back. Then we ask the server to check with PhonePe.
+      await WebBrowser.openBrowserAsync(data.redirectUrl);
+      const check = await fetch(`${SITE_URL}/api/payments/phonepe/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: id }),
+      })
+        .then((r) => r.json())
+        .catch(() => ({ state: 'pending' }));
+      if (check.state === 'failed') setOnlineError("The payment didn't go through and no money was taken. Please try again.");
+      else if (check.state !== 'paid') setOnlineError("We're still waiting for PhonePe to confirm. If money was taken, your order confirms automatically — please don't pay twice.");
+    } catch {
+      setOnlineError('Could not open PhonePe. Please check your internet and try again.');
+    } finally {
+      setPayingOnline(false);
+      load();
+    }
   }
 
   // While the advance is waiting for staff to check it, look again every few
@@ -201,7 +236,16 @@ export default function OrderPlacedScreen() {
         <Card style={{ backgroundColor: C.white, alignItems: 'center' }}>
           <Text style={styles.payTitle}>Pay ₹{advance} advance</Text>
           {onlinePay && (
-            <Button title={`Pay ₹${advance} online (UPI / Card)`} onPress={payOnline} style={{ alignSelf: 'stretch' }} />
+            <>
+              <Button
+                title={payingOnline ? 'Opening payment…' : `Pay ₹${advance} online (UPI / Card)`}
+                onPress={payOnline}
+                disabled={payingOnline}
+                style={{ alignSelf: 'stretch' }}
+              />
+              {onlineError ? <Text style={styles.error}>{onlineError}</Text> : null}
+              <Text style={styles.muted}>confirmed instantly · or pay by UPI ID / QR below</Text>
+            </>
           )}
           <Button title="Pay with PhonePe" onPress={() => openApp('phonepe')} style={{ alignSelf: 'stretch', backgroundColor: '#5f259f', borderColor: '#5f259f' }} />
           <Button title="Pay with Google Pay" onPress={() => openApp('gpay')} style={{ alignSelf: 'stretch', backgroundColor: '#1a73e8', borderColor: '#1a73e8' }} />

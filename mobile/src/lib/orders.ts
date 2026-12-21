@@ -26,7 +26,7 @@ export const STATUS_STEPS: Record<'owner' | 'employee' | 'delivery', OrderStatus
   delivery: ['out_for_delivery', 'delivered', 'cancelled'],
 };
 
-export type PaymentMethod = 'razorpay' | 'qr_manual' | 'cod';
+export type PaymentMethod = 'razorpay' | 'phonepe' | 'qr_manual' | 'cod';
 
 /** Payment wording that also covers Pay Later orders (method 'cod'). */
 export function paymentLabel(status: PaymentStatus, method?: PaymentMethod | null): string {
