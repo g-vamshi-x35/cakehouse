@@ -21,6 +21,7 @@ import {
 import { QUICK_ORDER_ADVANCE_AMOUNT, MIN_LEAD_HOURS, MAX_LEAD_HOURS_NOTICE } from "@/lib/orders/constants";
 import PaymentQrCard from "@/components/checkout/PaymentQrCard";
 import RazorpayPayButton from "@/components/checkout/RazorpayPayButton";
+import PhonePePayButton from "@/components/checkout/PhonePePayButton";
 import { business } from "@/data/business";
 import { buildWhatsAppLink, orderOnWhatsAppLink } from "@/lib/whatsapp";
 
@@ -353,6 +354,7 @@ function QuickOrderModalInner({
               {Math.max(0, qrPendingOrder.total - qrPendingOrder.advanceAmount)} is paid on delivery.
             </p>
           </div>
+          <PhonePePayButton orderId={qrPendingOrder.orderId} amount={qrPendingOrder.advanceAmount} />
           <RazorpayPayButton
             orderId={qrPendingOrder.orderId}
             amount={qrPendingOrder.advanceAmount}

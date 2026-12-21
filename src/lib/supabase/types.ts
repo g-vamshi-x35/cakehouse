@@ -12,7 +12,7 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 export type PaymentStatus = "unpaid" | "advance_pending" | "advance_paid" | "paid_full" | "refunded";
-export type PaymentMethod = "razorpay" | "qr_manual" | "cod";
+export type PaymentMethod = "razorpay" | "phonepe" | "qr_manual" | "cod";
 export type RequestStatus = "pending" | "quoted" | "approved" | "rejected" | "converted";
 
 type TableDef<Row, Insert, Update = Partial<Insert>> = {
@@ -245,6 +245,8 @@ export interface Database {
           razorpay_order_id: string | null;
           razorpay_payment_id: string | null;
           razorpay_signature: string | null;
+          gateway_order_id: string | null;
+          gateway_payment_id: string | null;
           status: string;
           created_at: string;
         },
@@ -256,6 +258,8 @@ export interface Database {
           razorpay_order_id?: string | null;
           razorpay_payment_id?: string | null;
           razorpay_signature?: string | null;
+          gateway_order_id?: string | null;
+          gateway_payment_id?: string | null;
           status?: string;
         }
       >;

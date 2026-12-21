@@ -5,7 +5,7 @@ export default async function PaymentsPage() {
   const supabase = await createClient();
   const { data: payments } = await supabase
     .from("payments")
-    .select("id, amount, method, status, razorpay_payment_id, created_at, orders ( order_number )")
+    .select("id, amount, method, status, razorpay_payment_id, gateway_payment_id, created_at, orders ( order_number )")
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -23,13 +23,13 @@ export default async function PaymentsPage() {
               <td className="px-4 py-3">
                 <span
                   className={`text-xs font-semibold px-2 py-1 rounded-full ${
-                    p.status === "paid" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
+                    p.status === "paid" ? "bg-green-100 text-green-700" : p.status === "failed" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"
                   }`}
                 >
                   {p.status}
                 </span>
               </td>
-              <td className="px-4 py-3 text-xs text-ink/40">{p.razorpay_payment_id ?? "—"}</td>
+              <td className="px-4 py-3 text-xs text-ink/40">{p.gateway_payment_id ?? p.razorpay_payment_id ?? "—"}</td>
               <td className="px-4 py-3 text-xs text-ink/50">
                 {new Date(p.created_at).toLocaleDateString("en-IN")}
               </td>
